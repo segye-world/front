@@ -98,6 +98,19 @@ void main() {
   double titleLeft(WidgetTester tester, String title) =>
       tester.getTopLeft(find.text(title).first).dx;
 
+  testWidgets('펼친 타임라인에서 겹치는 일정은 폭을 나눠 나란히 놓인다', (tester) async {
+    await pumpExpandedTimeline(tester);
+
+    final meetingLeft = titleLeft(tester, '아침 회의');
+    final studyLeft = titleLeft(tester, '스터디');
+    final lunchLeft = titleLeft(tester, '점심');
+
+    // 겹치는 '스터디'는 오른쪽 절반으로 밀려나고,
+    expect(studyLeft, greaterThan(meetingLeft + 100));
+    // 혼자인 '점심'은 전체 폭을 쓰므로 왼쪽에서 시작합니다.
+    expect(lunchLeft, meetingLeft);
+  });
+
   testWidgets('접힌 레일에서 일정은 알약 모양이고 겹치면 폭을 나눈다', (tester) async {
     await pumpScreen(tester);
 
