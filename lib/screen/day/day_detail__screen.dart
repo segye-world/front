@@ -1039,6 +1039,59 @@ _ScheduleBlock? _blockForHour(List<_ScheduleBlock> blocks, int hour) {
   return null;
 }
 
+/// 타임라인에 놓일 자리(몇 번째 줄, 전체 몇 줄)가 정해진 일정 블록.
+class _PlacedBlock {
+  final _ScheduleBlock block;
+
+  /// 왼쪽부터 몇 번째 줄인지. 0부터 셉니다.
+  final int lane;
+
+  /// 이 블록과 이어서 겹치는 묶음이 나눠 쓰는 줄 수. 겹치는 일정이 없으면 1(전체 폭).
+  final int laneCount;
+
+  const _PlacedBlock(this.block, this.lane, this.laneCount);
+}
+
+/// 겹치는 일정끼리 폭을 나눠 쓰도록 줄을 정합니다.
+///
+/// 시간이 이어서 겹치는 일정들을 한 묶음으로 보고, 묶음 안에서는 비어 있는 가장 왼쪽 줄에
+/// 차례로 넣습니다. 묶음의 줄 수만큼 폭을 똑같이 나누므로, 혼자인 일정은 전체 폭을 씁니다.
+List<_PlacedBlock> _layoutBlocks(List<_ScheduleBlock> blocks) {
+  final sorted = blocks.where((b) => b.endMinute > b.startMinute).toList()
+    ..sort((a, b) {
+      final byStart = a.startMinute.compareTo(b.startMinute);
+      return byStart != 0 ? byStart : b.endMinute.compareTo(a.endMinute);
+    });
+
+  final result = <_PlacedBlock>[];
+  var cluster = <(_ScheduleBlock, int)>[];
+  var laneEnds = <int>[];
+  var clusterEnd = -1;
+
+  void flush() {
+    for (final (block, lane) in cluster) {
+      result.add(_PlacedBlock(block, lane, laneEnds.length));
+    }
+    cluster = [];
+    laneEnds = [];
+  }
+
+  for (final block in sorted) {
+    if (block.startMinute >= clusterEnd) flush();
+    var lane = laneEnds.indexWhere((end) => end <= block.startMinute);
+    if (lane == -1) {
+      lane = laneEnds.length;
+      laneEnds.add(block.endMinute);
+    } else {
+      laneEnds[lane] = block.endMinute;
+    }
+    cluster.add((block, lane));
+    if (block.endMinute > clusterEnd) clusterEnd = block.endMinute;
+  }
+  flush();
+  return result;
+}
+
 /// 좌측 타임라인과 우측 상세 패널(할 일 / 수입지출)을 함께 배치합니다.
 ///
 /// 평소에는 하루 24시간을 세로로 압축한 납작한 바(rail)와 상세 패널이 나란히 놓입니다.
