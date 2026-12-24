@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -1676,8 +1677,8 @@ class _DetailedTimelineState extends State<_DetailedTimeline> {
     }
 
     final hourValue = slot - 1;
-    final rowBlocks = _layoutBlocks(widget.blocksForDate(date))
-        .where((p) => _overlapsHour(p.block, hourValue))
+    final rowBlocks = _sortedBlocks(widget.blocksForDate(date))
+        .where((block) => _overlapsHour(block, hourValue))
         .toList();
 
     // 화면의 나머지(할 일·수입지출·추가 폼)가 모두 선택된 날짜 기준이므로,
@@ -1727,8 +1728,8 @@ class _TimelineHourRow extends StatelessWidget {
 
   final int hour;
 
-  /// 이 칸에 걸치는 일정들. 겹치면 여러 개입니다.
-  final List<_PlacedBlock> blocks;
+  /// 이 칸에 걸치는 일정들([_sortedBlocks] 순서). 겹치면 여러 개입니다.
+  final List<_ScheduleBlock> blocks;
   final bool isSelected;
 
   /// 칠해진 구간의 첫 칸에만 시간 범위를 적습니다.
@@ -1768,9 +1769,7 @@ class _TimelineHourRow extends StatelessWidget {
           ? (details) => onDragStart(hour, details.localPosition.dy)
           : blocks.isEmpty
               ? null
-              : (details) => onBlockLongPress(
-                    _blockNear(details.localPosition, context.size!.width).block.id,
-                  ),
+              : (details) => onBlockLongPress(_blockNear(details.localPosition.dy).id),
       onLongPressMoveUpdate: interactive
           ? (details) => onDragUpdate(hour, details.localOffsetFromOrigin.dy)
           : null,
@@ -1781,134 +1780,159 @@ class _TimelineHourRow extends StatelessWidget {
         color: isSelected
             ? _DayDetailScreenState._accentColor.withValues(alpha: 0.55)
             : null,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            return Stack(
-              children: [
-                if (!isSelected)
-                  for (final p in blocks) _buildBlockFill(p, width),
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: _labelWidth,
-                          child: Text(
-                            '$label:00',
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.tiny.copyWith(
-                              color: isSelected
-                                  ? AppColors.textPrimary
-                                  : AppColors.textSecondary,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
+        child: Stack(
+          children: [
+            if (!isSelected)
+              for (var i = 0; i < blocks.length; i++) _buildBlockFill(i),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: _labelWidth,
+                      child: Text(
+                        '$label:00',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.tiny.copyWith(
+                          color: isSelected
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                         ),
-                        Expanded(child: _buildTrailing()),
-                      ],
+                      ),
                     ),
-                  ),
+                    Expanded(child: _buildTrailing()),
+                  ],
                 ),
-                // 칸 위쪽 경계선.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: isSelected ? 1.2 : 0.8,
-                  child: ColoredBox(
-                    color: isSelected
-                        ? _DayDetailScreenState._accentColor
-                        : Colors.blueGrey.shade200,
-                  ),
-                ),
-                // 블록이 시작하는 칸에만 제목을 적습니다.
-                if (!isSelected)
-                  for (final p in blocks)
-                    if (p.block.startMinute ~/ 60 == hour) _buildTitle(p, width),
-              ],
-            );
-          },
+              ),
+            ),
+            // 칸 위쪽 경계선.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: isSelected ? 1.2 : 0.8,
+              child: ColoredBox(
+                color: isSelected
+                    ? _DayDetailScreenState._accentColor
+                    : Colors.blueGrey.shade200,
+              ),
+            ),
+            if (!isSelected) ...[
+              if (_hasOverlap)
+                for (var i = 1; i < blocks.length; i++) _buildDivider(i),
+              for (var i = 0; i < blocks.length; i++)
+                if (_showsTitle(blocks[i])) _buildTitle(i),
+            ],
+          ],
         ),
       ),
     );
   }
 
-  /// 겹치는 일정이 나눠 쓰는 한 줄의 가로 범위(left, width).
-  ///
-  /// 혼자인 일정은 예전처럼 시간 숫자 칸까지 칸 전체를 칠합니다. 겹치면 숫자 칸 오른쪽을
-  /// 개수만큼 나누고, 가장 왼쪽 줄만 숫자 칸까지 이어서 칠합니다.
-  (double, double) _laneSpan(_PlacedBlock p, double width) {
-    if (p.laneCount == 1) return (0, width);
-    final laneWidth = (width - _labelWidth) / p.laneCount;
-    final left = _labelWidth + laneWidth * p.lane;
-    return p.lane == 0 ? (0, left + laneWidth) : (left, laneWidth);
+  /// 이 칸 안에서 서로 시간이 겹치는 일정이 있는지. 10:00~10:30 과 10:30~11:00 은 겹치지 않습니다.
+  bool get _hasOverlap {
+    var latestEnd = -1;
+    for (final block in blocks) {
+      if (block.startMinute < latestEnd) return true;
+      if (block.endMinute > latestEnd) latestEnd = block.endMinute;
+    }
+    return false;
   }
 
-  /// 길게 누른 자리의 일정을 찾습니다. 같은 줄에 있는 일정 중 누른 시각에 가장 가까운 것을 고르므로,
-  /// 칸의 일부만 칠해진 짧은 일정도 칸 어디를 눌러도 편집할 수 있습니다.
-  _PlacedBlock _blockNear(Offset position, double width) {
-    final minute = (hour + position.dy / _kTimelineRowHeight) * 60;
-    double distance(_PlacedBlock p) {
-      if (minute < p.block.startMinute) return p.block.startMinute - minute;
-      if (minute > p.block.endMinute) return minute - p.block.endMinute;
+  /// 일정이 이 칸에서 차지하는 세로 범위(top, height).
+  ///
+  /// 겹치지 않으면 분만큼만 칠합니다. 14:30 시작이면 14시 칸의 아래 절반입니다.
+  /// 겹치면 칸 높이를 일정 개수만큼 똑같이 나눠, 먼저 시작한 일정부터 위에서 아래로 놓습니다.
+  (double, double) _span(int index) {
+    if (_hasOverlap) {
+      final height = _kTimelineRowHeight / blocks.length;
+      return (height * index, height);
+    }
+    final rowStart = hour * 60;
+    final from = (blocks[index].startMinute - rowStart).clamp(0, 60);
+    final to = (blocks[index].endMinute - rowStart).clamp(0, 60);
+    return (
+      _kTimelineRowHeight * from / 60,
+      _kTimelineRowHeight * (to - from) / 60,
+    );
+  }
+
+  /// 길게 누른 높이에서 가장 가까운 일정을 찾습니다. 칸의 일부만 칠해진 짧은 일정도
+  /// 칸 어디를 눌러도 편집할 수 있습니다.
+  _ScheduleBlock _blockNear(double dy) {
+    double distance(int index) {
+      final (top, height) = _span(index);
+      if (dy < top) return top - dy;
+      if (dy > top + height) return dy - top - height;
       return 0;
     }
 
-    final inLane = blocks.where((p) {
-      final (left, laneWidth) = _laneSpan(p, width);
-      return position.dx >= left && position.dx < left + laneWidth;
-    });
-    return (inLane.isEmpty ? blocks : inLane)
-        .reduce((a, b) => distance(b) < distance(a) ? b : a);
+    var nearest = 0;
+    for (var i = 1; i < blocks.length; i++) {
+      if (distance(i) < distance(nearest)) nearest = i;
+    }
+    return blocks[nearest];
   }
 
-  /// 일정이 이 칸에서 차지하는 분만큼만 칠합니다. 14:30 시작이면 14시 칸의 아래 절반입니다.
-  Widget _buildBlockFill(_PlacedBlock p, double width) {
-    final rowStart = hour * 60;
-    final from = (p.block.startMinute - rowStart).clamp(0, 60);
-    final to = (p.block.endMinute - rowStart).clamp(0, 60);
-    final (left, laneWidth) = _laneSpan(p, width);
+  Widget _buildBlockFill(int index) {
+    final (top, height) = _span(index);
     return Positioned(
-      left: left,
-      width: laneWidth,
-      top: _kTimelineRowHeight * from / 60,
-      height: _kTimelineRowHeight * (to - from) / 60,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: p.block.color,
-          // 나란히 놓인 일정끼리 구분되도록 오른쪽에 얇은 선을 둡니다.
-          border: p.laneCount > 1 && p.lane < p.laneCount - 1
-              ? const Border(right: BorderSide(color: Colors.white))
-              : null,
-        ),
-      ),
+      left: 0,
+      right: 0,
+      top: top,
+      height: height,
+      child: ColoredBox(color: blocks[index].color),
     );
   }
 
-  Widget _buildTitle(_PlacedBlock p, double width) {
-    final (left, laneWidth) = _laneSpan(p, width);
-    final textLeft = left < _labelWidth ? _labelWidth : left;
+  /// 위아래로 나눠 놓인 일정끼리 구분되도록 긋는 가로선.
+  Widget _buildDivider(int index) {
+    final (top, _) = _span(index);
     return Positioned(
-      left: textLeft,
-      width: left + laneWidth - textLeft,
-      top: 0,
-      bottom: 0,
+      left: _labelWidth,
+      right: 0,
+      top: top - 0.5,
+      height: 1,
+      child: const ColoredBox(color: Colors.white),
+    );
+  }
+
+  /// 제목은 일정이 시작하는 칸에 적습니다. 나눠진 칸에서는 어느 쪽이 어떤 일정인지 알 수 있도록
+  /// 이어지는 일정의 제목도 함께 적습니다.
+  bool _showsTitle(_ScheduleBlock block) =>
+      _hasOverlap || block.startMinute ~/ 60 == hour;
+
+  Widget _buildTitle(int index) {
+    // 한 칸에 일정이 여럿이면 제목끼리 포개지지 않도록 칸 높이를 나눠 적습니다.
+    final height = _kTimelineRowHeight / blocks.length;
+    final style = AppTextStyles.small.copyWith(
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    );
+    return Positioned(
+      left: _labelWidth,
+      right: 0,
+      top: height * index,
+      height: height,
       child: IgnorePointer(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              p.block.title,
+              blocks[index].title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.small.copyWith(
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
+              // 나눠진 높이를 넘지 않도록 글자를 줄입니다.
+              style: blocks.length > 1
+                  ? style.copyWith(
+                      fontSize: math.min(style.fontSize!, height * 0.75),
+                      height: 1,
+                    )
+                  : style,
             ),
           ),
         ),
@@ -1933,7 +1957,7 @@ class _TimelineHourRow extends StatelessWidget {
     }
 
     // 예전처럼 일정 제목이 들어가는 칸만 눈금을 비워 둡니다.
-    if (isSelected || blocks.any((p) => p.block.startMinute ~/ 60 == hour)) {
+    if (isSelected || blocks.any(_showsTitle)) {
       return const SizedBox.shrink();
     }
 
