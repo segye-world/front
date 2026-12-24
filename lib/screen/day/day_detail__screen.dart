@@ -1760,6 +1760,8 @@ class _TimelineHourRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = hour.toString().padLeft(2, '0');
+    final pieces =
+        isSelected ? const <_HourPiece>[] : _hourPieces(blocks, hour);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1769,7 +1771,9 @@ class _TimelineHourRow extends StatelessWidget {
           ? (details) => onDragStart(hour, details.localPosition.dy)
           : blocks.isEmpty
               ? null
-              : (details) => onBlockLongPress(_blockNear(details.localPosition.dy).id),
+              : (details) => onBlockLongPress(
+                    _blockNear(details.localPosition, context.size!.width).id,
+                  ),
       onLongPressMoveUpdate: interactive
           ? (details) => onDragUpdate(hour, details.localOffsetFromOrigin.dy)
           : null,
@@ -1782,8 +1786,6 @@ class _TimelineHourRow extends StatelessWidget {
             : null,
         child: Stack(
           children: [
-            if (!isSelected)
-              for (var i = 0; i < blocks.length; i++) _buildBlockFill(i),
             Positioned.fill(
               child: IgnorePointer(
                 child: Row(
@@ -1820,116 +1822,121 @@ class _TimelineHourRow extends StatelessWidget {
                     : Colors.blueGrey.shade200,
               ),
             ),
-            if (!isSelected) ...[
-              if (_hasOverlap)
-                for (var i = 1; i < blocks.length; i++) _buildDivider(i),
-              for (var i = 0; i < blocks.length; i++)
-                if (_showsTitle(blocks[i])) _buildTitle(i),
-            ],
+            if (pieces.isNotEmpty)
+              Positioned.fill(
+                left: _labelWidth,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Stack(
+                    children: [
+                      for (final piece in pieces)
+                        _buildFill(piece, pieces, constraints.maxWidth),
+                      for (final block in blocks)
+                        if (_showsTitle(block, pieces))
+                          _buildTitle(block, pieces, constraints.maxWidth),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 
-  /// 이 칸 안에서 서로 시간이 겹치는 일정이 있는지. 10:00~10:30 과 10:30~11:00 은 겹치지 않습니다.
-  bool get _hasOverlap {
-    var latestEnd = -1;
-    for (final block in blocks) {
-      if (block.startMinute < latestEnd) return true;
-      if (block.endMinute > latestEnd) latestEnd = block.endMinute;
-    }
-    return false;
-  }
-
-  /// 일정이 이 칸에서 차지하는 세로 범위(top, height).
-  ///
-  /// 겹치지 않으면 분만큼만 칠합니다. 14:30 시작이면 14시 칸의 아래 절반입니다.
-  /// 겹치면 칸 높이를 일정 개수만큼 똑같이 나눠, 먼저 시작한 일정부터 위에서 아래로 놓습니다.
-  (double, double) _span(int index) {
-    if (_hasOverlap) {
-      final height = _kTimelineRowHeight / blocks.length;
-      return (height * index, height);
-    }
-    final rowStart = hour * 60;
-    final from = (blocks[index].startMinute - rowStart).clamp(0, 60);
-    final to = (blocks[index].endMinute - rowStart).clamp(0, 60);
-    return (
-      _kTimelineRowHeight * from / 60,
-      _kTimelineRowHeight * (to - from) / 60,
-    );
-  }
-
-  /// 길게 누른 높이에서 가장 가까운 일정을 찾습니다. 칸의 일부만 칠해진 짧은 일정도
+  /// 길게 누른 자리에서 가장 가까운 일정을 찾습니다. 칸의 일부만 칠해진 짧은 일정도
   /// 칸 어디를 눌러도 편집할 수 있습니다.
-  _ScheduleBlock _blockNear(double dy) {
-    double distance(int index) {
-      final (top, height) = _span(index);
-      if (dy < top) return top - dy;
-      if (dy > top + height) return dy - top - height;
-      return 0;
+  _ScheduleBlock _blockNear(Offset position, double rowWidth) {
+    final minuteWidth = (rowWidth - _labelWidth) / 60;
+
+    double distance(_HourPiece piece) {
+      final rect = Rect.fromLTRB(
+        _labelWidth + minuteWidth * piece.from,
+        piece.top,
+        _labelWidth + minuteWidth * piece.to,
+        piece.top + piece.height,
+      );
+      final nearest = Offset(
+        position.dx.clamp(rect.left, rect.right),
+        position.dy.clamp(rect.top, rect.bottom),
+      );
+      return (position - nearest).distanceSquared;
     }
 
-    var nearest = 0;
-    for (var i = 1; i < blocks.length; i++) {
-      if (distance(i) < distance(nearest)) nearest = i;
-    }
-    return blocks[nearest];
+    return _hourPieces(blocks, hour)
+        .reduce((a, b) => distance(b) < distance(a) ? b : a)
+        .block;
   }
 
-  Widget _buildBlockFill(int index) {
-    final (top, height) = _span(index);
+  Widget _buildFill(
+    _HourPiece piece,
+    List<_HourPiece> pieces,
+    double width,
+  ) {
+    // 색이 같은 일정끼리 맞닿아도 구분되도록, 맞닿는 쪽에 흰 선을 긋습니다.
+    const line = BorderSide(color: Colors.white);
+    final touchesLeft = pieces.any((other) =>
+        other.block != piece.block &&
+        other.to == piece.from &&
+        other.sharesHeightWith(piece));
+
     return Positioned(
-      left: 0,
-      right: 0,
-      top: top,
-      height: height,
-      child: ColoredBox(color: blocks[index].color),
+      left: width * piece.from / 60,
+      width: width * (piece.to - piece.from) / 60,
+      top: piece.top,
+      height: piece.height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: piece.block.color,
+          border: Border(
+            top: piece.lane > 0 ? line : BorderSide.none,
+            left: touchesLeft ? line : BorderSide.none,
+          ),
+        ),
+      ),
     );
   }
 
-  /// 위아래로 나눠 놓인 일정끼리 구분되도록 긋는 가로선.
-  Widget _buildDivider(int index) {
-    final (top, _) = _span(index);
-    return Positioned(
-      left: _labelWidth,
-      right: 0,
-      top: top - 0.5,
-      height: 1,
-      child: const ColoredBox(color: Colors.white),
-    );
-  }
+  /// 제목은 일정이 시작하는 칸에 적습니다. 위아래로 쌓인 칸에서는 어느 쪽이 어떤 일정인지
+  /// 알 수 있도록 이어지는 일정의 제목도 함께 적습니다.
+  bool _showsTitle(_ScheduleBlock block, List<_HourPiece> pieces) =>
+      block.startMinute ~/ 60 == hour ||
+      pieces.any((p) => p.block == block && p.laneCount > 1);
 
-  /// 제목은 일정이 시작하는 칸에 적습니다. 나눠진 칸에서는 어느 쪽이 어떤 일정인지 알 수 있도록
-  /// 이어지는 일정의 제목도 함께 적습니다.
-  bool _showsTitle(_ScheduleBlock block) =>
-      _hasOverlap || block.startMinute ~/ 60 == hour;
-
-  Widget _buildTitle(int index) {
-    // 한 칸에 일정이 여럿이면 제목끼리 포개지지 않도록 칸 높이를 나눠 적습니다.
-    final height = _kTimelineRowHeight / blocks.length;
+  Widget _buildTitle(
+    _ScheduleBlock block,
+    List<_HourPiece> pieces,
+    double width,
+  ) {
+    // 일정의 조각 가운데 가장 긴 곳에 적습니다.
+    final piece = pieces.where((p) => p.block == block).reduce(
+        (a, b) => b.to - b.from > a.to - a.from ? b : a);
+    // 짧은 일정의 제목이 잘리지 않도록, 오른쪽이 비어 있으면 다음 일정 앞까지 씁니다.
+    final right = pieces
+        .where((p) => p.from >= piece.to && p.sharesHeightWith(piece))
+        .fold(60, (nearest, p) => math.min(nearest, p.from));
     final style = AppTextStyles.small.copyWith(
       fontWeight: FontWeight.w600,
       color: AppColors.textPrimary,
     );
+
     return Positioned(
-      left: _labelWidth,
-      right: 0,
-      top: height * index,
-      height: height,
+      left: width * piece.from / 60,
+      width: width * (right - piece.from) / 60,
+      top: piece.top,
+      height: piece.height,
       child: IgnorePointer(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          padding: const EdgeInsets.only(left: 4, right: 2),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              blocks[index].title,
+              block.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               // 나눠진 높이를 넘지 않도록 글자를 줄입니다.
-              style: blocks.length > 1
+              style: piece.laneCount > 1
                   ? style.copyWith(
-                      fontSize: math.min(style.fontSize!, height * 0.75),
+                      fontSize: math.min(style.fontSize!, piece.height * 0.75),
                       height: 1,
                     )
                   : style,
