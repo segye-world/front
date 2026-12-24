@@ -8,7 +8,7 @@ import 'package:segye_world/api/api_client.dart';
 import 'package:segye_world/screen/day/day_detail__screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 겹치는 두 일정(아침 회의·스터디)과 혼자 있는 일정(점심·통화)을 내려 주는 가짜 서버.
+/// 겹치는 두 일정(아침 회의·스터디)과 겹치지 않는 일정들을 내려 주는 가짜 서버.
 class _ScheduleAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
@@ -95,20 +95,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  double titleLeft(WidgetTester tester, String title) =>
-      tester.getTopLeft(find.text(title).first).dx;
+  /// 펼친 타임라인에서 [hour] 칸의 세로 가운데.
+  double rowCenter(WidgetTester tester, String hour) =>
+      tester.getCenter(find.text(hour).first).dy;
 
-  testWidgets('펼친 타임라인에서 겹치는 일정은 폭을 나눠 나란히 놓인다', (tester) async {
+  testWidgets('펼친 타임라인에서 겹치는 시간 칸은 일정이 위아래로 나뉜다', (tester) async {
     await pumpExpandedTimeline(tester);
 
-    final meetingLeft = titleLeft(tester, '아침 회의');
-    final studyLeft = titleLeft(tester, '스터디');
-    final lunchLeft = titleLeft(tester, '점심');
+    // '아침 회의'는 시작하는 9시 칸과, '스터디'와 겹치는 10시 칸에 적힙니다.
+    expect(find.text('아침 회의'), findsNWidgets(2));
+    final meeting = tester.getCenter(find.text('아침 회의').at(1));
+    final study = tester.getCenter(find.text('스터디'));
+    final center = rowCenter(tester, '10:00');
 
-    // 겹치는 '스터디'는 오른쪽 절반으로 밀려나고,
-    expect(studyLeft, greaterThan(meetingLeft + 100));
-    // 혼자인 '점심'은 전체 폭을 쓰므로 왼쪽에서 시작합니다.
-    expect(lunchLeft, meetingLeft);
+    // 먼저 시작한 일정이 위, 나중에 시작한 일정이 아래입니다.
+    expect(meeting.dy, inExclusiveRange(center - 14, center));
+    expect(study.dy, inExclusiveRange(center, center + 14));
+    // 좌우로는 나누지 않으므로 왼쪽 시작 위치가 같습니다.
+    expect(
+      tester.getTopLeft(find.text('스터디')).dx,
+      tester.getTopLeft(find.text('아침 회의').at(1)).dx,
+    );
   });
 
   testWidgets('접힌 레일에서 일정은 알약 모양이고 겹치면 폭을 나눈다', (tester) async {
@@ -149,16 +156,18 @@ void main() {
   testWidgets('겹친 일정을 길게 누르면 누른 쪽 일정이 편집된다', (tester) async {
     await pumpExpandedTimeline(tester);
 
-    // 10시 칸에는 두 일정이 나란히 있고, '스터디' 제목은 오른쪽 줄에 있습니다.
+    // 10시 칸에는 두 일정이 위아래로 있고, '스터디'가 아래쪽입니다.
     await tester.longPressAt(tester.getCenter(find.text('스터디').first));
     await tester.pumpAndSettle();
     expectEditing('스터디');
   });
 
-  testWidgets('겹친 일정의 왼쪽을 길게 누르면 왼쪽 일정이 편집된다', (tester) async {
+  testWidgets('겹친 칸의 위쪽을 길게 누르면 위쪽 일정이 편집된다', (tester) async {
     await pumpExpandedTimeline(tester);
 
-    await tester.longPressAt(tester.getCenter(find.text('10:00').first));
+    await tester.longPressAt(
+      tester.getCenter(find.text('10:00').first) - const Offset(0, 8),
+    );
     await tester.pumpAndSettle();
     expectEditing('아침 회의');
   });
