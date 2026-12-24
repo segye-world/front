@@ -1026,17 +1026,10 @@ const double _kTimelineRowHeight = 28;
 /// 시간 입력에서 고를 수 있는 분 간격.
 const int _kTimeStepMinutes = 10;
 
-/// 해당 한 시간 칸과 조금이라도 겹치는 일정 블록을 찾습니다.
-/// 14:30~16:00 일정은 14시·15시 칸에 걸립니다.
-_ScheduleBlock? _blockForHour(List<_ScheduleBlock> blocks, int hour) {
+/// 해당 한 시간 칸과 조금이라도 겹치는지. 14:30~16:00 일정은 14시·15시 칸에 걸립니다.
+bool _overlapsHour(_ScheduleBlock block, int hour) {
   final rowStart = hour * 60;
-  final rowEnd = rowStart + 60;
-  for (final block in blocks) {
-    if (block.startMinute < rowEnd && block.endMinute > rowStart) {
-      return block;
-    }
-  }
-  return null;
+  return block.startMinute < rowStart + 60 && block.endMinute > rowStart;
 }
 
 /// 타임라인에 놓일 자리(몇 번째 줄, 전체 몇 줄)가 정해진 일정 블록.
@@ -1679,9 +1672,9 @@ class _DetailedTimelineState extends State<_DetailedTimeline> {
     }
 
     final hourValue = slot - 1;
-    final block = _blockForHour(widget.blocksForDate(date), hourValue);
-    // 블록이 시작하는 행에만 제목을 적어 겹쳐 보이지 않게 합니다.
-    final isBlockStart = block != null && block.startMinute ~/ 60 == hourValue;
+    final rowBlocks = _layoutBlocks(widget.blocksForDate(date))
+        .where((p) => _overlapsHour(p.block, hourValue))
+        .toList();
 
     // 화면의 나머지(할 일·수입지출·추가 폼)가 모두 선택된 날짜 기준이므로,
     // 선택된 날짜에서만 시간대를 고르거나 일정 편집을 열 수 있게 둡니다.
@@ -1693,12 +1686,11 @@ class _DetailedTimelineState extends State<_DetailedTimeline> {
 
     return _TimelineHourRow(
       hour: hourValue,
-      block: block,
-      isBlockStart: isBlockStart,
+      blocks: rowBlocks,
       isSelected: isSelected,
       isSelectionStart: isSelected && hourValue == widget.selectionStartHour,
       // 이미 일정이 있는 칸은 선택 대상에서 빼고, 기존 롱프레스(편집)를 살립니다.
-      interactive: widget.selectionEnabled && isSelectedDate && block == null,
+      interactive: widget.selectionEnabled && isSelectedDate && rowBlocks.isEmpty,
       onTap: widget.onHourTap,
       onDragStart: widget.onHourDragStart,
       onDragUpdate: widget.onHourDragUpdate,
@@ -1726,9 +1718,13 @@ bool _isSameDay(DateTime a, DateTime b) =>
 /// 세로 드래그를 바로 쓰지 않고 롱프레스를 거치는 이유는
 /// 타임라인이 ListView 안에 있어서, 그냥 드래그를 잡으면 스크롤이 죽기 때문입니다.
 class _TimelineHourRow extends StatelessWidget {
+  /// 시간 숫자가 들어가는 왼쪽 칸의 폭.
+  static const double _labelWidth = 38;
+
   final int hour;
-  final _ScheduleBlock? block;
-  final bool isBlockStart;
+
+  /// 이 칸에 걸치는 일정들. 겹치면 여러 개입니다.
+  final List<_PlacedBlock> blocks;
   final bool isSelected;
 
   /// 칠해진 구간의 첫 칸에만 시간 범위를 적습니다.
@@ -1745,8 +1741,7 @@ class _TimelineHourRow extends StatelessWidget {
 
   const _TimelineHourRow({
     required this.hour,
-    required this.block,
-    required this.isBlockStart,
+    required this.blocks,
     required this.isSelected,
     required this.isSelectionStart,
     required this.interactive,
@@ -1760,15 +1755,16 @@ class _TimelineHourRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = hour.toString().padLeft(2, '0');
-    final currentBlock = block;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: interactive ? () => onTap(hour) : null,
       // 일정이 있는 칸의 롱프레스는 기존처럼 그 일정의 할 일 편집을 엽니다.
-      onLongPress: currentBlock == null ? null : () => onBlockLongPress(currentBlock.id),
-      onLongPressStart:
-          interactive ? (details) => onDragStart(hour, details.localPosition.dy) : null,
+      onLongPressStart: interactive
+          ? (details) => onDragStart(hour, details.localPosition.dy)
+          : blocks.isEmpty
+              ? null
+              : (_) => onBlockLongPress(blocks.first.block.id),
       onLongPressMoveUpdate: interactive
           ? (details) => onDragUpdate(hour, details.localOffsetFromOrigin.dy)
           : null,
@@ -1776,74 +1772,127 @@ class _TimelineHourRow extends StatelessWidget {
       onLongPressEnd: interactive ? (_) => onDragEnd() : null,
       child: Container(
         height: _kTimelineRowHeight,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? _DayDetailScreenState._accentColor.withValues(alpha: 0.55)
-              : null,
-          border: Border(
-            top: BorderSide(
-              color: isSelected
-                  ? _DayDetailScreenState._accentColor
-                  : Colors.blueGrey.shade200,
-              width: isSelected ? 1.2 : 0.8,
-            ),
-          ),
-        ),
-        child: Stack(
-          children: [
-            if (!isSelected && currentBlock != null) _buildBlockFill(currentBlock),
-            Row(
+        color: isSelected
+            ? _DayDetailScreenState._accentColor.withValues(alpha: 0.55)
+            : null,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return Stack(
               children: [
-                SizedBox(
-                  width: 38,
-                  child: Text(
-                    '$label:00',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.tiny.copyWith(
-                      color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                if (!isSelected)
+                  for (final p in blocks) _buildBlockFill(p, width),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: _labelWidth,
+                          child: Text(
+                            '$label:00',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.tiny.copyWith(
+                              color: isSelected
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: _buildTrailing()),
+                      ],
                     ),
                   ),
                 ),
-                Expanded(child: _buildTrailing(currentBlock)),
+                // 칸 위쪽 경계선.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: isSelected ? 1.2 : 0.8,
+                  child: ColoredBox(
+                    color: isSelected
+                        ? _DayDetailScreenState._accentColor
+                        : Colors.blueGrey.shade200,
+                  ),
+                ),
+                // 블록이 시작하는 칸에만 제목을 적습니다.
+                if (!isSelected)
+                  for (final p in blocks)
+                    if (p.block.startMinute ~/ 60 == hour) _buildTitle(p, width),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
+  /// 겹치는 일정이 나눠 쓰는 한 줄의 가로 범위(left, width).
+  ///
+  /// 혼자인 일정은 예전처럼 시간 숫자 칸까지 칸 전체를 칠합니다. 겹치면 숫자 칸 오른쪽을
+  /// 개수만큼 나누고, 가장 왼쪽 줄만 숫자 칸까지 이어서 칠합니다.
+  (double, double) _laneSpan(_PlacedBlock p, double width) {
+    if (p.laneCount == 1) return (0, width);
+    final laneWidth = (width - _labelWidth) / p.laneCount;
+    final left = _labelWidth + laneWidth * p.lane;
+    return p.lane == 0 ? (0, left + laneWidth) : (left, laneWidth);
+  }
+
   /// 일정이 이 칸에서 차지하는 분만큼만 칠합니다. 14:30 시작이면 14시 칸의 아래 절반입니다.
-  Widget _buildBlockFill(_ScheduleBlock block) {
+  Widget _buildBlockFill(_PlacedBlock p, double width) {
     final rowStart = hour * 60;
-    final from = (block.startMinute - rowStart).clamp(0, 60);
-    final to = (block.endMinute - rowStart).clamp(0, 60);
+    final from = (p.block.startMinute - rowStart).clamp(0, 60);
+    final to = (p.block.endMinute - rowStart).clamp(0, 60);
+    final (left, laneWidth) = _laneSpan(p, width);
     return Positioned(
-      left: 0,
-      right: 0,
+      left: left,
+      width: laneWidth,
       top: _kTimelineRowHeight * from / 60,
       height: _kTimelineRowHeight * (to - from) / 60,
-      child: ColoredBox(color: block.color),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.block.color,
+          // 나란히 놓인 일정끼리 구분되도록 오른쪽에 얇은 선을 둡니다.
+          border: p.laneCount > 1 && p.lane < p.laneCount - 1
+              ? const Border(right: BorderSide(color: Colors.white))
+              : null,
+        ),
+      ),
     );
   }
 
-  Widget _buildTrailing(_ScheduleBlock? currentBlock) {
-    if (isBlockStart && currentBlock != null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Text(
-          currentBlock.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.small.copyWith(
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+  Widget _buildTitle(_PlacedBlock p, double width) {
+    final (left, laneWidth) = _laneSpan(p, width);
+    final textLeft = left < _labelWidth ? _labelWidth : left;
+    return Positioned(
+      left: textLeft,
+      width: left + laneWidth - textLeft,
+      top: 0,
+      bottom: 0,
+      child: IgnorePointer(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              p.block.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.small.copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
+  Widget _buildTrailing() {
     if (isSelectionStart) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -1859,7 +1908,10 @@ class _TimelineHourRow extends StatelessWidget {
       );
     }
 
-    if (isSelected) return const SizedBox.shrink();
+    // 예전처럼 일정 제목이 들어가는 칸만 눈금을 비워 둡니다.
+    if (isSelected || blocks.any((p) => p.block.startMinute ~/ 60 == hour)) {
+      return const SizedBox.shrink();
+    }
 
     // 빈 칸은 15분 눈금으로 나눠 둡니다.
     return Row(
