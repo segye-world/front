@@ -1092,6 +1092,25 @@ List<_PlacedBlock> _layoutBlocks(List<_ScheduleBlock> blocks) {
   return result;
 }
 
+/// 접힌 레일에서 일정 하나를 알약 모양으로 그립니다.
+class _SchedulePill extends StatelessWidget {
+  final _ScheduleBlock block;
+
+  const _SchedulePill({required this.block});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        // 반투명 색을 흰 바탕에 미리 섞어 두어, 눈금선이 알약 위로 비치지 않게 합니다.
+        color: Color.alphaBlend(block.color, Colors.white),
+        shape: const StadiumBorder(),
+      ),
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
 /// 좌측 타임라인과 우측 상세 패널(할 일 / 수입지출)을 함께 배치합니다.
 ///
 /// 평소에는 하루 24시간을 세로로 압축한 납작한 바(rail)와 상세 패널이 나란히 놓입니다.
@@ -1425,43 +1444,82 @@ class _CompactTimelineRail extends StatelessWidget {
         color: Colors.white,
         border: Border(right: BorderSide(color: AppColors.cardBorder)),
       ),
-      child: Column(
-        children: List.generate(24, (hour) {
-          final block = _blockForHour(blocks, hour);
-          final isMajorTick = hour % 6 == 0;
-          final isSelected = selectionStartHour != null &&
-              selectionEndHour != null &&
-              hour >= selectionStartHour! &&
-              hour < selectionEndHour!;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final height = constraints.maxHeight;
+          final width = constraints.maxWidth;
+          const inset = 3.0;
+          final placed = _layoutBlocks(blocks);
 
-          return Expanded(
-            child: Container(
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? _DayDetailScreenState._accentColor
-                    : block?.color,
-                border: Border(
-                  top: BorderSide(
-                    color: isMajorTick
-                        ? Colors.blueGrey.shade200
-                        : Colors.blueGrey.shade50,
-                    width: 0.6,
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // 시간 눈금과 칠해 둔 시간대.
+              Column(
+                children: List.generate(24, (hour) {
+                  final isMajorTick = hour % 6 == 0;
+                  final isSelected = selectionStartHour != null &&
+                      selectionEndHour != null &&
+                      hour >= selectionStartHour! &&
+                      hour < selectionEndHour!;
+                  return Expanded(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? _DayDetailScreenState._accentColor
+                            : null,
+                        border: Border(
+                          top: BorderSide(
+                            color: isMajorTick
+                                ? Colors.blueGrey.shade200
+                                : Colors.blueGrey.shade50,
+                            width: 0.6,
+                          ),
+                        ),
+                      ),
+                      child: const SizedBox.expand(),
+                    ),
+                  );
+                }),
+              ),
+              // 일정 알약. 겹치면 레일 폭을 나눠 씁니다.
+              for (final p in placed)
+                Positioned(
+                  top: height * p.block.startMinute / 1440,
+                  height: height *
+                      (p.block.endMinute - p.block.startMinute) /
+                      1440,
+                  left: inset + (width - inset * 2) * p.lane / p.laneCount,
+                  width: (width - inset * 2) / p.laneCount,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 0.5,
+                      vertical: 0.5,
+                    ),
+                    child: _SchedulePill(block: p.block),
                   ),
                 ),
+              // 시간 숫자는 알약 위에 올려 가려지지 않게 합니다.
+              Column(
+                children: List.generate(24, (hour) {
+                  return Expanded(
+                    child: Center(
+                      child: hour % 6 == 0
+                          ? Text(
+                              '$hour',
+                              style: AppTextStyles.micro.copyWith(
+                                color: AppColors.textTertiary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          : null,
+                    ),
+                  );
+                }),
               ),
-              child: isMajorTick
-                  ? Text(
-                      '$hour',
-                      style: AppTextStyles.micro.copyWith(
-                        color: AppColors.textTertiary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    )
-                  : null,
-            ),
+            ],
           );
-        }),
+        },
       ),
     );
   }
