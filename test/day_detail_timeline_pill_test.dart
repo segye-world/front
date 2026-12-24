@@ -134,4 +134,43 @@ void main() {
     expect(lunch.left, meeting.left);
     expect(lunch.right, study.right);
   });
+
+  /// 편집 중인 일정에만 나오는 삭제 버튼 옆의 제목으로, 어떤 일정이 편집 중인지 확인합니다.
+  void expectEditing(String title) {
+    final deleteButton = find.byTooltip('일정 삭제');
+    expect(deleteButton, findsOneWidget);
+    final header = find.ancestor(of: deleteButton, matching: find.byType(Row)).first;
+    expect(
+      find.descendant(of: header, matching: find.textContaining(title)),
+      findsOneWidget,
+    );
+  }
+
+  testWidgets('겹친 일정을 길게 누르면 누른 쪽 일정이 편집된다', (tester) async {
+    await pumpExpandedTimeline(tester);
+
+    // 10시 칸에는 두 일정이 나란히 있고, '스터디' 제목은 오른쪽 줄에 있습니다.
+    await tester.longPressAt(tester.getCenter(find.text('스터디').first));
+    await tester.pumpAndSettle();
+    expectEditing('스터디');
+  });
+
+  testWidgets('겹친 일정의 왼쪽을 길게 누르면 왼쪽 일정이 편집된다', (tester) async {
+    await pumpExpandedTimeline(tester);
+
+    await tester.longPressAt(tester.getCenter(find.text('10:00').first));
+    await tester.pumpAndSettle();
+    expectEditing('아침 회의');
+  });
+
+  testWidgets('짧은 일정은 칸의 칠해지지 않은 곳을 길게 눌러도 편집된다', (tester) async {
+    await pumpExpandedTimeline(tester);
+
+    // 14:30~14:40 일정이므로 14시 칸의 맨 위는 비어 있습니다.
+    await tester.longPressAt(
+      tester.getCenter(find.text('14:00').first) - const Offset(0, 10),
+    );
+    await tester.pumpAndSettle();
+    expectEditing('통화');
+  });
 }
