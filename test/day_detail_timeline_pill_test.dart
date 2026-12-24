@@ -24,6 +24,7 @@ class _ScheduleAdapter implements HttpClientAdapter {
             _schedule(4, '통화', 14 * 60 + 30, 14 * 60 + 40),
             _schedule(5, '산책', 16 * 60, 16 * 60 + 30),
             _schedule(6, '독서', 16 * 60 + 30, 17 * 60),
+            _schedule(7, '운동', 11 * 60 + 30, 12 * 60 + 30),
           ]
         : <Object>[];
     return ResponseBody.fromString(
@@ -107,7 +108,7 @@ void main() {
     // '아침 회의'는 시작하는 9시 칸과, '스터디'와 겹치는 10시 칸에 적힙니다.
     expect(find.text('아침 회의'), findsNWidgets(2));
     final meeting = tester.getCenter(find.text('아침 회의').at(1));
-    final study = tester.getCenter(find.text('스터디'));
+    final study = tester.getCenter(find.text('스터디').first);
     final center = rowCenter(tester, '10:00');
 
     // 먼저 시작한 일정이 위, 나중에 시작한 일정이 아래입니다.
@@ -115,17 +116,57 @@ void main() {
     expect(study.dy, inExclusiveRange(center, center + 14));
     // 좌우로는 나누지 않으므로 왼쪽 시작 위치가 같습니다.
     expect(
-      tester.getTopLeft(find.text('스터디')).dx,
+      tester.getTopLeft(find.text('스터디').first).dx,
       tester.getTopLeft(find.text('아침 회의').at(1)).dx,
     );
   });
 
-  testWidgets('한 칸에 이어지는 일정이 둘이면 제목이 포개지지 않는다', (tester) async {
+  /// [title] 이 적힌 왼쪽 위치. 제목은 일정이 칠해진 자리의 왼쪽 끝에 적힙니다.
+  double titleLeft(WidgetTester tester, String title) =>
+      tester.getTopLeft(find.text(title).first).dx;
+
+  testWidgets('한 시간은 왼쪽에서 오른쪽으로 흐르고 분만큼 세로로 끊긴다', (tester) async {
     await pumpExpandedTimeline(tester);
 
+    // 16:00 산책과 16:30 독서는 같은 높이에서 좌우로 이어집니다.
     final walk = tester.getRect(find.text('산책'));
     final reading = tester.getRect(find.text('독서'));
-    expect(walk.bottom, lessThanOrEqualTo(reading.top));
+    expect(walk.center.dy, moreOrLessEquals(reading.center.dy));
+    expect(walk.right, lessThanOrEqualTo(reading.left));
+
+    // 정각에 시작하는 일정은 같은 자리에서, 30분에 시작하는 일정은 같은 가운데에서 시작합니다.
+    expect(titleLeft(tester, '산책'), titleLeft(tester, '점심'));
+    expect(
+      titleLeft(tester, '독서'),
+      moreOrLessEquals(titleLeft(tester, '통화')),
+    );
+    expect(titleLeft(tester, '통화'), greaterThan(titleLeft(tester, '점심')));
+  });
+
+  testWidgets('시간이 일부만 겹치면 겹치는 구간만 위아래로 쌓인다', (tester) async {
+    await pumpExpandedTimeline(tester);
+
+    final fills = tester
+        .widgetList<Positioned>(find.descendant(
+          of: find.ancestor(
+            of: find.text('운동'),
+            matching: find.byType(LayoutBuilder),
+          ).first,
+          matching: find.byWidgetPredicate(
+              (w) => w is Positioned && w.child is DecoratedBox),
+        ))
+        .toList();
+
+    // 11:00~11:30 스터디 전체 높이, 11:30~12:00 스터디(위)·운동(아래).
+    expect(fills, hasLength(3));
+    expect(fills[0].height, 28);
+    expect(fills[1].height, 14);
+    expect(fills[2].height, 14);
+    expect(fills[0].left, 0);
+    expect(fills[1].left, fills[0].width);
+    expect(fills[2].left, fills[0].width);
+    expect(fills[1].top, 0);
+    expect(fills[2].top, 14);
   });
 
   testWidgets('접힌 레일에서 일정은 알약 모양이고 겹치면 폭을 나눈다', (tester) async {
@@ -136,12 +177,12 @@ void main() {
       final decoration = widget.decoration;
       return decoration is ShapeDecoration && decoration.shape is StadiumBorder;
     });
-    expect(pills, findsNWidgets(6));
+    expect(pills, findsNWidgets(7));
 
     // 시작 시각 순서대로 그려집니다.
     final meeting = tester.getRect(pills.at(0));
     final study = tester.getRect(pills.at(1));
-    final lunch = tester.getRect(pills.at(2));
+    final lunch = tester.getRect(pills.at(3));
 
     expect(study.left, greaterThanOrEqualTo(meeting.right));
     expect(study.width, moreOrLessEquals(meeting.width));
@@ -185,10 +226,8 @@ void main() {
   testWidgets('짧은 일정은 칸의 칠해지지 않은 곳을 길게 눌러도 편집된다', (tester) async {
     await pumpExpandedTimeline(tester);
 
-    // 14:30~14:40 일정이므로 14시 칸의 맨 위는 비어 있습니다.
-    await tester.longPressAt(
-      tester.getCenter(find.text('14:00').first) - const Offset(0, 10),
-    );
+    // 14:30~14:40 일정이므로 14시 칸의 왼쪽은 비어 있습니다.
+    await tester.longPressAt(tester.getCenter(find.text('14:00').first));
     await tester.pumpAndSettle();
     expectEditing('통화');
   });
