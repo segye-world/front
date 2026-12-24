@@ -2038,6 +2038,77 @@ class _SelectionConfirmBar extends StatelessWidget {
   }
 }
 
+/// 한 시간 칸 안에서 일정이 차지하는 조각.
+///
+/// 가로는 분입니다. 14:30 시작이면 14시 칸의 오른쪽 절반입니다.
+/// 세로는 그 시간에 겹치는 일정끼리 위아래로 나눠 쌓은 자리입니다.
+class _HourPiece {
+  final _ScheduleBlock block;
+
+  /// 칸 안에서의 시작·끝 분(0~60).
+  final int from;
+  final int to;
+
+  /// 위에서부터 몇 번째 줄인지(0부터)와, 이 구간에 쌓인 일정 수.
+  final int lane;
+  final int laneCount;
+
+  const _HourPiece(this.block, this.from, this.to, this.lane, this.laneCount);
+
+  double get top => _kTimelineRowHeight * lane / laneCount;
+  double get height => _kTimelineRowHeight / laneCount;
+
+  bool sharesHeightWith(_HourPiece other) =>
+      top < other.top + other.height && other.top < top + height;
+}
+
+/// [hour] 칸을 일정이 시작하거나 끝나는 분마다 잘라, 구간별로 겹치는 일정을 위아래로 쌓습니다.
+///
+/// 겹치는 구간만 나누고, 혼자 있는 구간은 칸 높이를 다 씁니다.
+/// [blocks]는 [_sortedBlocks] 순서이고, 먼저 시작한 일정이 위로 갑니다.
+List<_HourPiece> _hourPieces(List<_ScheduleBlock> blocks, int hour) {
+  int start(_ScheduleBlock b) => (b.startMinute - hour * 60).clamp(0, 60);
+  int end(_ScheduleBlock b) => (b.endMinute - hour * 60).clamp(0, 60);
+
+  final cuts = {for (final b in blocks) ...[start(b), end(b)]}.toList()..sort();
+  final pieces = <_HourPiece>[];
+  var stack = <_ScheduleBlock>[];
+
+  for (var i = 0; i + 1 < cuts.length; i++) {
+    final from = cuts[i];
+    final to = cuts[i + 1];
+    final active =
+        blocks.where((b) => start(b) <= from && end(b) >= to).toList();
+
+    if (active.length == stack.length) {
+      // 쌓인 개수가 같으면 끝난 일정의 자리에 새 일정을 넣어, 이어지는 일정이 위아래로 옮겨 다니지 않게 합니다.
+      final added = active.where((b) => !stack.contains(b)).iterator;
+      stack = [
+        for (final b in stack)
+          if (active.contains(b)) b else (added..moveNext()).current,
+      ];
+    } else {
+      stack = active;
+    }
+
+    for (var lane = 0; lane < stack.length; lane++) {
+      final before = pieces.indexWhere((p) =>
+          p.block == stack[lane] &&
+          p.to == from &&
+          p.lane == lane &&
+          p.laneCount == stack.length);
+      if (before >= 0) {
+        // 자리가 그대로면 앞 조각에 이어 붙입니다.
+        pieces[before] = _HourPiece(
+            stack[lane], pieces[before].from, to, lane, stack.length);
+      } else {
+        pieces.add(_HourPiece(stack[lane], from, to, lane, stack.length));
+      }
+    }
+  }
+  return pieces;
+}
+
 /// 연속 타임라인에서 날짜가 바뀌는 자리를 알려주는 머리글.
 class _TimelineDayHeader extends StatelessWidget {
   static const List<String> _weekdayLabels = [
