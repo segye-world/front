@@ -1,0 +1,124 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:segye_world/api/api_client.dart';
+import 'package:segye_world/screen/day/day_detail__screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 겹치는 두 일정(아침 회의·스터디)과 혼자 있는 일정(점심·통화)을 내려 주는 가짜 서버.
+class _ScheduleAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final data = options.path.startsWith('/api/v1/schedules')
+        ? [
+            _schedule(1, '아침 회의', 9 * 60, 11 * 60),
+            _schedule(2, '스터디', 10 * 60, 12 * 60),
+            _schedule(3, '점심', 13 * 60, 14 * 60),
+            _schedule(4, '통화', 14 * 60 + 30, 14 * 60 + 40),
+          ]
+        : <Object>[];
+    return ResponseBody.fromString(
+      jsonEncode({'data': data}),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  Map<String, Object> _schedule(int id, String title, int start, int end) => {
+        'id': id,
+        'title': title,
+        'date': '2026-08-27',
+        'startMinute': start,
+        'endMinute': end,
+        'colorHex': '#5D688A',
+      };
+
+  @override
+  void close({bool force = false}) {}
+}
+
+void main() {
+  final dio = ApiClient.instance.dio;
+  late HttpClientAdapter originalAdapter;
+  late List<Interceptor> originalInterceptors;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    originalAdapter = dio.httpClientAdapter;
+    dio.httpClientAdapter = _ScheduleAdapter();
+    // 전역 토큰 저장소가 앞 테스트의 가짜 시계에 묶여 요청이 멈추지 않도록, 인증은 거치지 않습니다.
+    originalInterceptors = dio.interceptors.toList();
+    dio.interceptors.clear();
+  });
+
+  tearDown(() {
+    dio.httpClientAdapter = originalAdapter;
+    dio.interceptors
+      ..clear(keepImplyContentTypeInterceptor: false)
+      ..addAll(originalInterceptors);
+  });
+
+  Future<void> pumpScreen(WidgetTester tester) async {
+    final originalOnError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details
+          .exceptionAsString()
+          .contains('ListTile background color or ink splashes')) {
+        return;
+      }
+      originalOnError?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = originalOnError);
+
+    await tester.pumpWidget(
+      MaterialApp(home: DayDetailScreen(selectedDate: DateTime(2026, 8, 27))),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpExpandedTimeline(WidgetTester tester) async {
+    await pumpScreen(tester);
+
+    // 타임라인을 펼치고 9시 근처가 보이게 내립니다.
+    await tester.dragFrom(const Offset(20, 300), const Offset(600, 0));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(200, 400), const Offset(0, -200));
+    await tester.pumpAndSettle();
+  }
+
+  double titleLeft(WidgetTester tester, String title) =>
+      tester.getTopLeft(find.text(title).first).dx;
+
+  testWidgets('접힌 레일에서 일정은 알약 모양이고 겹치면 폭을 나눈다', (tester) async {
+    await pumpScreen(tester);
+
+    final pills = find.byWidgetPredicate((widget) {
+      if (widget is! DecoratedBox) return false;
+      final decoration = widget.decoration;
+      return decoration is ShapeDecoration && decoration.shape is StadiumBorder;
+    });
+    expect(pills, findsNWidgets(4));
+
+    // 시작 시각 순서대로 그려집니다.
+    final meeting = tester.getRect(pills.at(0));
+    final study = tester.getRect(pills.at(1));
+    final lunch = tester.getRect(pills.at(2));
+
+    expect(study.left, greaterThanOrEqualTo(meeting.right));
+    expect(study.width, moreOrLessEquals(meeting.width));
+    // 겹치는 시간대는 위아래로도 겹쳐 보입니다.
+    expect(study.top, lessThan(meeting.bottom));
+    // 혼자인 일정은 레일 전체 폭을 씁니다.
+    expect(lunch.left, meeting.left);
+    expect(lunch.right, study.right);
+  });
+}
