@@ -1764,7 +1764,9 @@ class _TimelineHourRow extends StatelessWidget {
           ? (details) => onDragStart(hour, details.localPosition.dy)
           : blocks.isEmpty
               ? null
-              : (_) => onBlockLongPress(blocks.first.block.id),
+              : (details) => onBlockLongPress(
+                    _blockNear(details.localPosition, context.size!.width).block.id,
+                  ),
       onLongPressMoveUpdate: interactive
           ? (details) => onDragUpdate(hour, details.localOffsetFromOrigin.dy)
           : null,
@@ -1839,6 +1841,24 @@ class _TimelineHourRow extends StatelessWidget {
     final laneWidth = (width - _labelWidth) / p.laneCount;
     final left = _labelWidth + laneWidth * p.lane;
     return p.lane == 0 ? (0, left + laneWidth) : (left, laneWidth);
+  }
+
+  /// 길게 누른 자리의 일정을 찾습니다. 같은 줄에 있는 일정 중 누른 시각에 가장 가까운 것을 고르므로,
+  /// 칸의 일부만 칠해진 짧은 일정도 칸 어디를 눌러도 편집할 수 있습니다.
+  _PlacedBlock _blockNear(Offset position, double width) {
+    final minute = (hour + position.dy / _kTimelineRowHeight) * 60;
+    double distance(_PlacedBlock p) {
+      if (minute < p.block.startMinute) return p.block.startMinute - minute;
+      if (minute > p.block.endMinute) return minute - p.block.endMinute;
+      return 0;
+    }
+
+    final inLane = blocks.where((p) {
+      final (left, laneWidth) = _laneSpan(p, width);
+      return position.dx >= left && position.dx < left + laneWidth;
+    });
+    return (inLane.isEmpty ? blocks : inLane)
+        .reduce((a, b) => distance(b) < distance(a) ? b : a);
   }
 
   /// 일정이 이 칸에서 차지하는 분만큼만 칠합니다. 14:30 시작이면 14시 칸의 아래 절반입니다.
