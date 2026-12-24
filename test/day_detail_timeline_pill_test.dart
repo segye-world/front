@@ -22,6 +22,8 @@ class _ScheduleAdapter implements HttpClientAdapter {
             _schedule(2, '스터디', 10 * 60, 12 * 60),
             _schedule(3, '점심', 13 * 60, 14 * 60),
             _schedule(4, '통화', 14 * 60 + 30, 14 * 60 + 40),
+            _schedule(5, '산책', 16 * 60, 16 * 60 + 30),
+            _schedule(6, '독서', 16 * 60 + 30, 17 * 60),
           ]
         : <Object>[];
     return ResponseBody.fromString(
@@ -118,6 +120,14 @@ void main() {
     );
   });
 
+  testWidgets('한 칸에 이어지는 일정이 둘이면 제목이 포개지지 않는다', (tester) async {
+    await pumpExpandedTimeline(tester);
+
+    final walk = tester.getRect(find.text('산책'));
+    final reading = tester.getRect(find.text('독서'));
+    expect(walk.bottom, lessThanOrEqualTo(reading.top));
+  });
+
   testWidgets('접힌 레일에서 일정은 알약 모양이고 겹치면 폭을 나눈다', (tester) async {
     await pumpScreen(tester);
 
@@ -126,7 +136,7 @@ void main() {
       final decoration = widget.decoration;
       return decoration is ShapeDecoration && decoration.shape is StadiumBorder;
     });
-    expect(pills, findsNWidgets(4));
+    expect(pills, findsNWidgets(6));
 
     // 시작 시각 순서대로 그려집니다.
     final meeting = tester.getRect(pills.at(0));
