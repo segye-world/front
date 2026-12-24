@@ -223,6 +223,19 @@ void main() {
     expectEditing('아침 회의');
   });
 
+  testWidgets('좌우로 이어진 일정은 누른 쪽 일정이 편집된다', (tester) async {
+    // 목록 아래쪽에 있는 독서의 편집 화면까지 보이도록 화면을 길게 잡습니다.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpExpandedTimeline(tester);
+
+    // 같은 높이에서 오른쪽 절반을 누르면 16:30 에 시작하는 독서입니다.
+    await tester.longPressAt(tester.getCenter(find.text('독서')));
+    await tester.pumpAndSettle();
+    expectEditing('독서');
+  });
+
   testWidgets('짧은 일정은 칸의 칠해지지 않은 곳을 길게 눌러도 편집된다', (tester) async {
     await pumpExpandedTimeline(tester);
 
