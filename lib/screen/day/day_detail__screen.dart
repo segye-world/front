@@ -1045,16 +1045,20 @@ class _PlacedBlock {
   const _PlacedBlock(this.block, this.lane, this.laneCount);
 }
 
+/// 먼저 시작한 순으로, 시작이 같으면 긴 일정부터 늘어놓습니다.
+List<_ScheduleBlock> _sortedBlocks(List<_ScheduleBlock> blocks) =>
+    blocks.where((b) => b.endMinute > b.startMinute).toList()
+      ..sort((a, b) {
+        final byStart = a.startMinute.compareTo(b.startMinute);
+        return byStart != 0 ? byStart : b.endMinute.compareTo(a.endMinute);
+      });
+
 /// 겹치는 일정끼리 폭을 나눠 쓰도록 줄을 정합니다.
 ///
 /// 시간이 이어서 겹치는 일정들을 한 묶음으로 보고, 묶음 안에서는 비어 있는 가장 왼쪽 줄에
 /// 차례로 넣습니다. 묶음의 줄 수만큼 폭을 똑같이 나누므로, 혼자인 일정은 전체 폭을 씁니다.
 List<_PlacedBlock> _layoutBlocks(List<_ScheduleBlock> blocks) {
-  final sorted = blocks.where((b) => b.endMinute > b.startMinute).toList()
-    ..sort((a, b) {
-      final byStart = a.startMinute.compareTo(b.startMinute);
-      return byStart != 0 ? byStart : b.endMinute.compareTo(a.endMinute);
-    });
+  final sorted = _sortedBlocks(blocks);
 
   final result = <_PlacedBlock>[];
   var cluster = <(_ScheduleBlock, int)>[];
