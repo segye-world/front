@@ -1956,15 +1956,14 @@ class _TimelineHourRow extends StatelessWidget {
       );
     }
 
-    // 예전처럼 일정 제목이 들어가는 칸만 눈금을 비워 둡니다.
-    if (isSelected || blocks.any(_showsTitle)) {
+    if (isSelected) {
       return const SizedBox.shrink();
     }
 
-    // 빈 칸은 15분 눈금으로 나눠 둡니다.
+    // 스터디 플래너처럼 한 시간을 10분 눈금으로 나눠 둡니다.
     return Row(
       children: List.generate(
-        4,
+        60 ~/ _kTimeStepMinutes,
         (lineIndex) => Expanded(
           child: Container(
             decoration: BoxDecoration(
