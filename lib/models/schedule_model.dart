@@ -19,6 +19,13 @@ class ScheduleModel {
     required this.colorHex,
   });
 
+  /// 일정을 고르는 목록에 쓰는 표시. 예: `14:00–16:00 스터디`
+  String get label => '${_formatMinute(startMinute)}–${_formatMinute(endMinute)} $title';
+
+  static String _formatMinute(int minute) =>
+      '${(minute ~/ 60).toString().padLeft(2, '0')}:'
+      '${(minute % 60).toString().padLeft(2, '0')}';
+
   factory ScheduleModel.fromJson(Map<String, dynamic> json) => ScheduleModel(
     id: json['id'] as int,
     title: json['title'] as String,
