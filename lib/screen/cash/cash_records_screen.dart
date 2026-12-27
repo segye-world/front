@@ -7,8 +7,8 @@ import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
 import '../../services/category_api.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/month_selector.dart';
 import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_snackbar.dart';
@@ -237,7 +237,7 @@ class _CashRecordsScreenState extends State<CashRecordsScreen> {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
                       children: [
-                        _MonthSelector(
+                        MonthSelector(
                           month: _visibleMonth,
                           onPrevious: _changeMonth(-1),
                           onNext: _changeMonth(1),
@@ -320,27 +320,6 @@ enum _ViewMode {
   final String label;
 
   const _ViewMode(this.label);
-}
-
-class _MonthSelector extends StatelessWidget {
-  final DateTime month;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-
-  const _MonthSelector({required this.month, required this.onPrevious, required this.onNext});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        InkWell(onTap: onPrevious, child: const Icon(Icons.chevron_left, size: AppIconSize.inline, color: AppColors.textPrimary)),
-        const SizedBox(width: 12),
-        Text('${month.month}월', style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w700)),
-        const SizedBox(width: 12),
-        InkWell(onTap: onNext, child: const Icon(Icons.chevron_right, size: AppIconSize.inline, color: AppColors.textPrimary)),
-      ],
-    );
-  }
 }
 
 class _FilterTabs extends StatelessWidget {
