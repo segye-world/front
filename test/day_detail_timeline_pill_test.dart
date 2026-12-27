@@ -10,6 +10,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 겹치는 두 일정(아침 회의·스터디)과 겹치지 않는 일정들을 내려 주는 가짜 서버.
 class _ScheduleAdapter implements HttpClientAdapter {
+  /// 기본 일정 대신 내려 줄 일정.
+  final List<Map<String, Object>>? schedules;
+
+  _ScheduleAdapter([this.schedules]);
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -17,7 +22,7 @@ class _ScheduleAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final data = options.path.startsWith('/api/v1/schedules')
-        ? [
+        ? schedules ?? [
             _schedule(1, '아침 회의', 9 * 60, 11 * 60),
             _schedule(2, '스터디', 10 * 60, 12 * 60),
             _schedule(3, '점심', 13 * 60, 14 * 60),
@@ -36,7 +41,7 @@ class _ScheduleAdapter implements HttpClientAdapter {
     );
   }
 
-  Map<String, Object> _schedule(int id, String title, int start, int end) => {
+  static Map<String, Object> _schedule(int id, String title, int start, int end) => {
         'id': id,
         'title': title,
         'date': '2026-08-27',
@@ -167,6 +172,21 @@ void main() {
     expect(fills[2].left, fills[0].width);
     expect(fills[1].top, 0);
     expect(fills[2].top, 14);
+  });
+
+  testWidgets('겹친 일정이 교체돼도 먼저 시작한 일정이 위에 있다', (tester) async {
+    dio.httpClientAdapter = _ScheduleAdapter([
+      _ScheduleAdapter._schedule(1, '첫째', 10 * 60, 10 * 60 + 20),
+      _ScheduleAdapter._schedule(2, '둘째', 10 * 60 + 10, 11 * 60),
+      _ScheduleAdapter._schedule(3, '셋째', 10 * 60 + 20, 11 * 60),
+    ]);
+    await pumpExpandedTimeline(tester);
+
+    // 10:20 에 '첫째'가 끝나고 '셋째'가 시작해도, 먼저 시작한 '둘째'가 위입니다.
+    final second = tester.getRect(find.text('둘째'));
+    final third = tester.getRect(find.text('셋째'));
+    expect(second.left, moreOrLessEquals(third.left));
+    expect(second.bottom, lessThanOrEqualTo(third.top));
   });
 
   testWidgets('접힌 레일에서 일정은 알약 모양이고 겹치면 폭을 나눈다', (tester) async {
