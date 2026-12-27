@@ -348,11 +348,19 @@ class _FormDropdown<T> extends StatelessWidget {
         ),
         style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w600),
         items: items
-            .map((item) => DropdownMenuItem(value: item, child: Text(labelOf(item))))
+            .map(
+              (item) => DropdownMenuItem(
+                value: item,
+                child: Text(
+                  labelOf(item),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            )
             .toList(),
-        onChanged: (next) {
-          if (next != null) onChanged(next);
-        },
+        // T 가 null 을 허용하면 '선택 안 함'처럼 값이 null 인 항목도 고를 수 있습니다.
+        onChanged: (next) => onChanged(next as T),
       ),
     );
   }
