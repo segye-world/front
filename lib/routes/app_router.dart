@@ -50,8 +50,12 @@ class AppRouter {
           settings: settings,
         );
       case Routes.cashRecords:
+        // 소비 상세에서 보고 있던 달을 넘겨받습니다. 없으면 이번 달을 보여 줍니다.
+        final month = settings.arguments;
         return MaterialPageRoute(
-          builder: (_) => const CashRecordsScreen(),
+          builder: (_) => CashRecordsScreen(
+            initialMonth: month is DateTime ? month : null,
+          ),
           settings: settings,
         );
       case Routes.mypage:

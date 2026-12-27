@@ -7,8 +7,8 @@ import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
 import '../../services/category_api.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/month_selector.dart';
 import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_snackbar.dart';
@@ -16,7 +16,10 @@ import '../../widgets/template/app_top_bar.dart';
 import '../../widgets/template/bottom_nav_layout.dart';
 
 class CashRecordsScreen extends StatefulWidget {
-  const CashRecordsScreen({super.key});
+  /// 처음 보여 줄 달. 없으면 이번 달입니다.
+  final DateTime? initialMonth;
+
+  const CashRecordsScreen({super.key, this.initialMonth});
 
   @override
   State<CashRecordsScreen> createState() => _CashRecordsScreenState();
@@ -40,8 +43,8 @@ class _CashRecordsScreenState extends State<CashRecordsScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _visibleMonth = DateTime(now.year, now.month);
+    final month = widget.initialMonth ?? DateTime.now();
+    _visibleMonth = DateTime(month.year, month.month);
     _loadData();
   }
 
@@ -237,7 +240,7 @@ class _CashRecordsScreenState extends State<CashRecordsScreen> {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
                       children: [
-                        _MonthSelector(
+                        MonthSelector(
                           month: _visibleMonth,
                           onPrevious: _changeMonth(-1),
                           onNext: _changeMonth(1),
@@ -320,27 +323,6 @@ enum _ViewMode {
   final String label;
 
   const _ViewMode(this.label);
-}
-
-class _MonthSelector extends StatelessWidget {
-  final DateTime month;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-
-  const _MonthSelector({required this.month, required this.onPrevious, required this.onNext});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        InkWell(onTap: onPrevious, child: const Icon(Icons.chevron_left, size: AppIconSize.inline, color: AppColors.textPrimary)),
-        const SizedBox(width: 12),
-        Text('${month.month}월', style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w700)),
-        const SizedBox(width: 12),
-        InkWell(onTap: onNext, child: const Icon(Icons.chevron_right, size: AppIconSize.inline, color: AppColors.textPrimary)),
-      ],
-    );
-  }
 }
 
 class _FilterTabs extends StatelessWidget {
