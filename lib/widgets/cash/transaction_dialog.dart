@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/account_record_model.dart';
+import '../../models/schedule_model.dart';
+import '../../services/schedule_api.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
@@ -14,6 +16,8 @@ class TransactionInput {
   final CategoryModel category;
   // 지출 수단(=수입원). 지출에만 있습니다.
   final CategoryModel? sourceCategory;
+  // 연결할 일정. 고르지 않았으면 null 입니다.
+  final int? scheduleId;
   final DateTime transactionTime;
   final String? memo;
 
@@ -21,6 +25,7 @@ class TransactionInput {
     required this.amount,
     required this.category,
     required this.sourceCategory,
+    required this.scheduleId,
     required this.transactionTime,
     required this.memo,
   });
@@ -87,6 +92,12 @@ class _TransactionDialogState extends State<TransactionDialog> {
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
 
+  /// 고른 날짜의 일정. 관련 일정 목록에 시작 시각 순으로 보여 줍니다.
+  List<ScheduleModel> _schedules = const [];
+  bool _isLoadingSchedules = false;
+  bool _scheduleLoadFailed = false;
+  int? _selectedScheduleId;
+
   List<CategoryModel> get _activeCategories =>
       _isExpense ? widget.expenseCategories : widget.incomeCategories;
 
@@ -96,6 +107,40 @@ class _TransactionDialogState extends State<TransactionDialog> {
     _isExpense = widget.expenseCategories.isNotEmpty;
     _selectedCategory = _activeCategories.firstOrNull;
     _selectedSourceCategory = widget.incomeCategories.firstOrNull;
+    _loadSchedules();
+  }
+
+  Future<void> _loadSchedules() async {
+    final date = _selectedDate;
+    setState(() {
+      _schedules = const [];
+      _isLoadingSchedules = true;
+      _scheduleLoadFailed = false;
+    });
+    try {
+      final schedules = await ScheduleApi.fetchByDate(_dateStr(date));
+      // 기다리는 사이 날짜를 또 바꿨다면 늦게 도착한 이전 날짜 결과는 버립니다.
+      if (!mounted || date != _selectedDate) return;
+      setState(() {
+        _schedules = [...schedules]
+          ..sort((a, b) => a.startMinute.compareTo(b.startMinute));
+        _isLoadingSchedules = false;
+      });
+    } catch (_) {
+      if (!mounted || date != _selectedDate) return;
+      setState(() {
+        _isLoadingSchedules = false;
+        _scheduleLoadFailed = true;
+      });
+    }
+  }
+
+  String _dateStr(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  String _scheduleLabel(int? id) {
+    if (id == null) return '선택 안 함';
+    return _schedules.firstWhere((schedule) => schedule.id == id).label;
   }
 
   @override
@@ -124,7 +169,13 @@ class _TransactionDialogState extends State<TransactionDialog> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
     );
-    if (picked != null) setState(() => _selectedDate = picked);
+    if (picked == null || DateUtils.isSameDay(picked, _selectedDate)) return;
+    setState(() {
+      _selectedDate = picked;
+      // 앞에서 고른 일정은 이전 날짜의 일정이므로 선택을 풉니다.
+      _selectedScheduleId = null;
+    });
+    await _loadSchedules();
   }
 
   Future<void> _pickTime() async {
@@ -133,6 +184,30 @@ class _TransactionDialogState extends State<TransactionDialog> {
       initialTime: _selectedTime,
     );
     if (picked != null) setState(() => _selectedTime = picked);
+  }
+
+  void _selectSchedule(int? id) {
+    setState(() => _selectedScheduleId = id);
+  }
+
+  /// 고를 일정이 없는 이유를 드롭다운 아래에 알려 줍니다.
+  Widget _buildScheduleStatus() {
+    if (_scheduleLoadFailed) {
+      return Row(children: [
+        const Expanded(
+          child: Text('일정을 불러오지 못했습니다.', style: AppTextStyles.caption),
+        ),
+        TextButton(onPressed: _loadSchedules, child: const Text('다시 시도')),
+      ]);
+    }
+    if (_schedules.isNotEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        _isLoadingSchedules ? '일정을 불러오는 중입니다.' : '이 날짜에 등록된 일정이 없습니다.',
+        style: AppTextStyles.caption,
+      ),
+    );
   }
 
   String get _formattedDate =>
@@ -181,6 +256,16 @@ class _TransactionDialogState extends State<TransactionDialog> {
                   ),
                 ),
               ]),
+              const SizedBox(height: 18),
+              const _DialogLabel('관련 일정(선택)'),
+              _FormDropdown<int?>(
+                icon: Icons.event_note_outlined,
+                value: _selectedScheduleId,
+                items: [null, ..._schedules.map((schedule) => schedule.id)],
+                labelOf: _scheduleLabel,
+                onChanged: _selectSchedule,
+              ),
+              _buildScheduleStatus(),
               const SizedBox(height: 18),
               _DialogLabel(_isExpense ? '지출 카테고리' : '수입원 카테고리'),
               if (selectedCategory != null)
@@ -251,6 +336,7 @@ class _TransactionDialogState extends State<TransactionDialog> {
                             amount: amount,
                             category: selectedCategory,
                             sourceCategory: _isExpense ? _selectedSourceCategory : null,
+                            scheduleId: _selectedScheduleId,
                             transactionTime: transactionTime,
                             memo: memo.isEmpty ? null : memo,
                           ),
