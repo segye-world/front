@@ -16,7 +16,10 @@ import '../../widgets/template/app_top_bar.dart';
 import '../../widgets/template/bottom_nav_layout.dart';
 
 class CashRecordsScreen extends StatefulWidget {
-  const CashRecordsScreen({super.key});
+  /// 처음 보여 줄 달. 없으면 이번 달입니다.
+  final DateTime? initialMonth;
+
+  const CashRecordsScreen({super.key, this.initialMonth});
 
   @override
   State<CashRecordsScreen> createState() => _CashRecordsScreenState();
@@ -40,8 +43,8 @@ class _CashRecordsScreenState extends State<CashRecordsScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _visibleMonth = DateTime(now.year, now.month);
+    final month = widget.initialMonth ?? DateTime.now();
+    _visibleMonth = DateTime(month.year, month.month);
     _loadData();
   }
 
