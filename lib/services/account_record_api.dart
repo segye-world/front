@@ -47,20 +47,24 @@ class AccountRecordApi {
     return AccountRecordModel.fromJson(body['data'] as Map<String, dynamic>);
   }
 
+  // 서버는 받은 값으로 기록 전체를 바꾼다. 빠진 값은 null 로 저장되므로 모든 값을 항상 보낸다.
+  // scheduleId 가 null 이면 일정 연결을, sourceCategoryId 가 null 이면 지출 수단 연결을 해제한다.
   static Future<AccountRecordModel> update({
     required int id,
-    int? amount,
-    int? categoryId,
-    int? sourceCategoryId,
-    DateTime? transactionTime,
-    String? memo,
+    required int amount,
+    required int categoryId,
+    required int? scheduleId,
+    required int? sourceCategoryId,
+    required DateTime transactionTime,
+    required String? memo,
   }) async {
     final reqBody = <String, dynamic>{
-      if (amount != null) 'amount': amount,
-      if (categoryId != null) 'categoryId': categoryId,
-      if (sourceCategoryId != null) 'sourceCategoryId': sourceCategoryId,
-      if (transactionTime != null) 'transactionTime': _isoLocal(transactionTime),
-      if (memo != null) 'memo': memo,
+      'amount': amount,
+      'categoryId': categoryId,
+      'scheduleId': scheduleId,
+      'sourceCategoryId': sourceCategoryId,
+      'transactionTime': _isoLocal(transactionTime),
+      'memo': memo,
     };
     final response = await ApiClient.put('/api/v1/account-records/$id', reqBody);
     if (response.statusCode != 200) throw Exception('가계부 기록 수정 실패');
