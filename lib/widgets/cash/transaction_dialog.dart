@@ -8,27 +8,70 @@ import '../../theme/app_text_styles.dart';
 import '../common/app_primary_button.dart';
 import '../common/app_snackbar.dart';
 
+/// 팝업에서 입력을 마친 수입·지출 내용.
+class TransactionInput {
+  final int amount;
+  final CategoryModel category;
+  // 지출 수단(=수입원). 지출에만 있습니다.
+  final CategoryModel? sourceCategory;
+  final DateTime transactionTime;
+  final String? memo;
+
+  const TransactionInput({
+    required this.amount,
+    required this.category,
+    required this.sourceCategory,
+    required this.transactionTime,
+    required this.memo,
+  });
+
+  bool get isExpense => category.type == 'EXPENSE';
+}
+
+/// 수입·지출 입력 팝업을 띄우고, 저장을 누르면 입력한 내용을 돌려줍니다. 닫으면 null 입니다.
+/// 서버 저장은 부른 쪽에서 합니다.
+Future<TransactionInput?> showTransactionDialog(
+  BuildContext context, {
+  required List<CategoryModel> categories,
+  required VoidCallback onManageCategories,
+}) async {
+  final expenseCategories =
+      categories.where((category) => category.type == 'EXPENSE').toList();
+  final incomeCategories =
+      categories.where((category) => category.type == 'INCOME').toList();
+  if (incomeCategories.isEmpty) {
+    showAppSnackBar(
+      context,
+      '수입·지출을 기록하려면 수입원을 먼저 추가해 주세요.',
+      action: SnackBarAction(
+        label: '카테고리 관리',
+        onPressed: onManageCategories,
+      ),
+    );
+    return null;
+  }
+  return showDialog<TransactionInput>(
+    context: context,
+    builder: (_) => TransactionDialog(
+      expenseCategories: expenseCategories,
+      incomeCategories: incomeCategories,
+      onManageCategories: onManageCategories,
+    ),
+  );
+}
+
 /// 수입·지출을 입력하는 팝업.
 class TransactionDialog extends StatefulWidget {
   final List<CategoryModel> expenseCategories;
   // 수입원(=지출 수단) 목록. 수입 추가에서는 카테고리로, 지출 추가에서는 지출 수단으로 쓰인다.
   final List<CategoryModel> incomeCategories;
   final VoidCallback onManageCategories;
-  final Future<void> Function(
-    int amount,
-    CategoryModel category,
-    CategoryModel? sourceCategory,
-    bool isExpense,
-    DateTime transactionTime,
-    String? memo,
-  ) onSave;
 
   const TransactionDialog({
     super.key,
     required this.expenseCategories,
     required this.incomeCategories,
     required this.onManageCategories,
-    required this.onSave,
   });
 
   @override
@@ -188,7 +231,7 @@ class _TransactionDialogState extends State<TransactionDialog> {
                 label: '기록 저장하기',
                 onPressed: selectedCategory == null
                     ? null
-                    : () async {
+                    : () {
                         final amount = int.tryParse(_amountCtrl.text.trim()) ?? 0;
                         if (amount <= 0) {
                           showAppSnackBar(context, '금액을 입력해 주세요.');
@@ -202,14 +245,15 @@ class _TransactionDialogState extends State<TransactionDialog> {
                           _selectedTime.minute,
                         );
                         final memo = _memoCtrl.text.trim();
-                        Navigator.pop(context);
-                        await widget.onSave(
-                          amount,
-                          selectedCategory,
-                          _isExpense ? _selectedSourceCategory : null,
-                          _isExpense,
-                          transactionTime,
-                          memo.isEmpty ? null : memo,
+                        Navigator.pop(
+                          context,
+                          TransactionInput(
+                            amount: amount,
+                            category: selectedCategory,
+                            sourceCategory: _isExpense ? _selectedSourceCategory : null,
+                            transactionTime: transactionTime,
+                            memo: memo.isEmpty ? null : memo,
+                          ),
                         );
                       },
               ),

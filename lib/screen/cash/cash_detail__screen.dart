@@ -220,59 +220,40 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
     }
   }
 
-  void _showAddTransactionDialog() {
+  Future<void> _showAddTransactionDialog() async {
     final categories = _categories;
     if (categories == null) {
       showAppSnackBar(context, '카테고리를 불러온 뒤 다시 시도해 주세요.');
       return;
     }
-    final expenseCategories =
-        categories.where((category) => category.type == 'EXPENSE').toList();
-    final incomeCategories =
-        categories.where((category) => category.type == 'INCOME').toList();
-    if (incomeCategories.isEmpty) {
-      showAppSnackBar(
-        context,
-        '수입·지출을 기록하려면 수입원을 먼저 추가해 주세요.',
-        action: SnackBarAction(
-          label: '카테고리 관리',
-          onPressed: _openCategoryManagement,
-        ),
-      );
-      return;
-    }
-    showDialog<void>(
-      context: context,
-      builder: (_) => TransactionDialog(
-        expenseCategories: expenseCategories,
-        incomeCategories: incomeCategories,
-        onManageCategories: _openCategoryManagement,
-        onSave: (amount, category, sourceCategory, isExpense, transactionTime, memo) async {
-          try {
-            await AccountRecordApi.create(
-              amount: amount,
-              categoryId: category.id,
-              sourceCategoryId: sourceCategory?.id,
-              transactionTime: transactionTime,
-              memo: memo,
-            );
-            await _loadData();
-            if (mounted) {
-              showAppSnackBar(context, isExpense ? '지출을 추가했습니다.' : '수입을 추가했습니다.');
-            }
-          } catch (e, stackTrace) {
-            if (mounted) {
-              showErrorSnackBar(
-                context,
-                e,
-                fallback: '가계부 기록에 실패했습니다.',
-                stackTrace: stackTrace,
-              );
-            }
-          }
-        },
-      ),
+    final input = await showTransactionDialog(
+      context,
+      categories: categories,
+      onManageCategories: _openCategoryManagement,
     );
+    if (input == null) return;
+    try {
+      await AccountRecordApi.create(
+        amount: input.amount,
+        categoryId: input.category.id,
+        sourceCategoryId: input.sourceCategory?.id,
+        transactionTime: input.transactionTime,
+        memo: input.memo,
+      );
+      await _loadData();
+      if (mounted) {
+        showAppSnackBar(context, input.isExpense ? '지출을 추가했습니다.' : '수입을 추가했습니다.');
+      }
+    } catch (e, stackTrace) {
+      if (mounted) {
+        showErrorSnackBar(
+          context,
+          e,
+          fallback: '가계부 기록에 실패했습니다.',
+          stackTrace: stackTrace,
+        );
+      }
+    }
   }
 
   Future<void> _openCategoryManagement() async {
