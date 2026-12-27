@@ -2079,24 +2079,13 @@ List<_HourPiece> _hourPieces(List<_ScheduleBlock> blocks, int hour) {
 
   final cuts = {for (final b in blocks) ...[start(b), end(b)]}.toList()..sort();
   final pieces = <_HourPiece>[];
-  var stack = <_ScheduleBlock>[];
 
   for (var i = 0; i + 1 < cuts.length; i++) {
     final from = cuts[i];
     final to = cuts[i + 1];
-    final active =
+    // [blocks] 순서를 그대로 따르므로 항상 먼저 시작한 일정이 위입니다.
+    final stack =
         blocks.where((b) => start(b) <= from && end(b) >= to).toList();
-
-    if (active.length == stack.length) {
-      // 쌓인 개수가 같으면 끝난 일정의 자리에 새 일정을 넣어, 이어지는 일정이 위아래로 옮겨 다니지 않게 합니다.
-      final added = active.where((b) => !stack.contains(b)).iterator;
-      stack = [
-        for (final b in stack)
-          if (active.contains(b)) b else (added..moveNext()).current,
-      ];
-    } else {
-      stack = active;
-    }
 
     for (var lane = 0; lane < stack.length; lane++) {
       final before = pieces.indexWhere((p) =>
