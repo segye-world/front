@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../models/account_record_model.dart';
+import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
+import '../../services/category_api.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_snackbar.dart';
 import '../../widgets/template/app_top_bar.dart';
@@ -75,7 +78,43 @@ class _CashRecordsScreenState extends State<CashRecordsScreen> {
     if (_isSelectionMode) {
       _toggleSelected(record.id);
     } else {
-      _showRecordDetail(context, record);
+      _showRecordDetail(context, record, onEdit: () => _editRecord(record));
+    }
+  }
+
+  Future<void> _editRecord(AccountRecordModel record) async {
+    try {
+      final categories = await CategoryApi.fetchAll();
+      if (!mounted) return;
+      final input = await showTransactionDialog(
+        context,
+        categories: categories,
+        record: record,
+        onManageCategories: () =>
+            Navigator.of(context).pushNamed(Routes.myExpenseCategory),
+      );
+      if (input == null) return;
+      await AccountRecordApi.update(
+        id: record.id,
+        amount: input.amount,
+        categoryId: input.category.id,
+        scheduleId: input.scheduleId,
+        sourceCategoryId: input.sourceCategory?.id,
+        transactionTime: input.transactionTime,
+        memo: input.memo,
+      );
+      if (!mounted) return;
+      await _loadData();
+      if (mounted) showAppSnackBar(context, '내역을 수정했습니다.');
+    } catch (e, stackTrace) {
+      if (mounted) {
+        showErrorSnackBar(
+          context,
+          e,
+          fallback: '내역 수정에 실패했습니다.',
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 
@@ -589,6 +628,23 @@ class _RecordRowState extends State<_RecordRow> {
                   ),
                   const SizedBox(height: 2),
                   Text(_formatDateTime(record.transactionTime), style: AppTextStyles.caption),
+                  if (record.scheduleTitle != null) ...[
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(Icons.event_note_outlined, size: 12, color: AppColors.textTertiary),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            record.scheduleTitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.caption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (record.memo != null && record.memo!.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
@@ -617,7 +673,11 @@ class _RecordRowState extends State<_RecordRow> {
 }
 
 /// 거래 행을 탭하면 메모와 날짜·시간을 포함한 상세 정보를 바텀시트로 보여줍니다.
-void _showRecordDetail(BuildContext context, AccountRecordModel record) {
+void _showRecordDetail(
+  BuildContext context,
+  AccountRecordModel record, {
+  required VoidCallback onEdit,
+}) {
   final isIncome = record.categoryType == 'INCOME';
   final amountColor = isIncome ? AppColors.income : AppColors.expense;
   final amountText = isIncome ? '+${_formatNumber(record.amount)}원' : '-${_formatNumber(record.amount)}원';
@@ -665,6 +725,10 @@ void _showRecordDetail(BuildContext context, AccountRecordModel record) {
                 const SizedBox(height: 10),
                 _DetailRow(label: '지출 수단', value: record.sourceCategoryName!),
               ],
+              if (record.scheduleTitle != null) ...[
+                const SizedBox(height: 10),
+                _DetailRow(label: '관련 일정', value: record.scheduleTitle!),
+              ],
               const SizedBox(height: 14),
               const Divider(height: 1, color: AppColors.cardBorder),
               const SizedBox(height: 14),
@@ -676,6 +740,18 @@ void _showRecordDetail(BuildContext context, AccountRecordModel record) {
                   color: record.memo != null && record.memo!.isNotEmpty
                       ? AppColors.textPrimary
                       : AppColors.textTertiary,
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: OutlinedButton(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    onEdit();
+                  },
+                  child: const Text('수정'),
                 ),
               ),
             ],
