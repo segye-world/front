@@ -11,6 +11,7 @@ import '../../services/category_api.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/month_selector.dart';
 import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_snackbar.dart';
@@ -32,6 +33,12 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   static const _blue = AppColors.chartBlue;
   static const _purple = AppColors.chartPurple;
 
+  /// 보고 있는 달의 1일.
+  late DateTime _visibleMonth;
+
+  /// 아래 값들을 불러온 달. 조회에 실패해 [_visibleMonth] 와 다르면 내용 대신 다시 시도를 보여 줍니다.
+  DateTime? _loadedMonth;
+
   List<AccountRecordModel> _recentRecords = [];
   Map<String, int> _expenseTotals = {};
   int _monthIncome = 0;
@@ -43,20 +50,29 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _visibleMonth = DateTime(now.year, now.month);
+    _loadData();
+  }
+
+  /// 제목에 쓰는 달 이름. 이번 달이면 '이번 달', 아니면 `11월` 처럼 적습니다.
+  String get _monthLabel => DateUtils.isSameMonth(_visibleMonth, DateTime.now())
+      ? '이번 달'
+      : formatMonth(_visibleMonth);
+
+  void _showMonth(DateTime month) {
+    setState(() => _visibleMonth = DateTime(month.year, month.month));
     _loadData();
   }
 
   Future<void> _loadData() async {
+    final month = _visibleMonth;
     setState(() => _isLoading = true);
     try {
-      final now = DateTime.now();
-      final lastOfMonth = _dateStr(DateTime(now.year, now.month + 1, 0));
-      final firstOfMonth = _dateStr(DateTime(now.year, now.month, 1));
-
       final results = await Future.wait([
-        AccountRecordApi.fetchByDateRange(firstOfMonth, lastOfMonth),
+        AccountRecordApi.fetchMonthly(year: month.year, month: month.month),
         CategoryApi.fetchAll(),
-        BudgetApi.fetch(year: now.year, month: now.month),
+        BudgetApi.fetch(year: month.year, month: month.month),
       ]);
 
       final monthRecords = results[0] as List<AccountRecordModel>;
@@ -75,8 +91,10 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         expenseTotals[r.categoryName] = (expenseTotals[r.categoryName] ?? 0) + r.amount;
       }
 
-      if (!mounted) return;
+      // 기다리는 사이 다른 달로 옮겼다면 늦게 도착한 이전 달 결과는 버립니다.
+      if (!mounted || month != _visibleMonth) return;
       setState(() {
+        _loadedMonth = month;
         _recentRecords = monthRecords.reversed.take(4).toList();
         _expenseTotals = expenseTotals;
         _monthIncome = monthIncome;
@@ -85,7 +103,7 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         _budget = budget;
       });
     } catch (e, stackTrace) {
-      if (mounted) {
+      if (mounted && month == _visibleMonth) {
         showErrorSnackBar(
           context,
           e,
@@ -94,12 +112,9 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && month == _visibleMonth) setState(() => _isLoading = false);
     }
   }
-
-  String _dateStr(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -111,9 +126,27 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            // 불러오는 동안에도 달을 계속 넘길 수 있도록 목록 밖에 둡니다.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: MonthSelector(
+                month: _visibleMonth,
+                onPrevious: () =>
+                    _showMonth(DateTime(_visibleMonth.year, _visibleMonth.month - 1)),
+                onNext: () =>
+                    _showMonth(DateTime(_visibleMonth.year, _visibleMonth.month + 1)),
+              ),
+            ),
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator(color: _primary, strokeWidth: 2))
+                  : _loadedMonth != _visibleMonth
+                  ? Center(
+                      child: TextButton(
+                        onPressed: _loadData,
+                        child: const Text('다시 시도'),
+                      ),
+                    )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
                       children: [
@@ -143,7 +176,7 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
                           children: [
                             Expanded(
                               child: _MonthlySummaryCard(
-                                title: '이번 달 총 수입',
+                                title: '$_monthLabel 총 수입',
                                 amount: _monthIncome,
                                 accentColor: _green,
                                 chartIcon: Icons.show_chart,
@@ -152,7 +185,7 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
                             const SizedBox(width: 18),
                             Expanded(
                               child: _MonthlySummaryCard(
-                                title: '이번 달 총 지출',
+                                title: '$_monthLabel 총 지출',
                                 amount: _monthExpense,
                                 accentColor: _red,
                                 chartIcon: Icons.trending_down,
@@ -163,6 +196,7 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
                         const SizedBox(height: 18),
                         _OutlinedSection(
                           child: _BudgetGoalSection(
+                            monthLabel: _monthLabel,
                             budget: _budget,
                             monthExpense: _monthExpense,
                             onEdit: _showEditBudgetDialog,
@@ -171,6 +205,7 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
                         const SizedBox(height: 18),
                         _OutlinedSection(
                           child: _CategoryExpenseChart(
+                            monthLabel: _monthLabel,
                             totals: _expenseTotals,
                             colors: const [_blue, _green, _red, _purple],
                           ),
@@ -194,19 +229,27 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   }
 
   void _openAllRecords(BuildContext context) {
-    Navigator.of(context).pushNamed(Routes.cashRecords).then((_) => _loadData());
+    Navigator.of(context)
+        .pushNamed(Routes.cashRecords, arguments: _visibleMonth)
+        .then((_) {
+      if (mounted) _loadData();
+    });
   }
 
   Future<void> _showEditBudgetDialog() async {
-    final now = DateTime.now();
+    final month = _visibleMonth;
     final result = await showDialog<int>(
       context: context,
-      builder: (_) => _BudgetGoalDialog(initialAmount: _budget?.limitAmount),
+      builder: (_) => _BudgetGoalDialog(
+        monthLabel: _monthLabel,
+        initialAmount: _budget?.limitAmount,
+      ),
     );
     if (result == null) return;
     try {
-      final saved = await BudgetApi.upsert(year: now.year, month: now.month, limitAmount: result);
-      if (!mounted) return;
+      final saved = await BudgetApi.upsert(year: month.year, month: month.month, limitAmount: result);
+      // 저장하는 사이 다른 달로 옮겼다면 그 달의 목표를 덮지 않습니다.
+      if (!mounted || month != _visibleMonth) return;
       setState(() => _budget = saved);
     } catch (e, stackTrace) {
       if (mounted) {
@@ -241,10 +284,10 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         transactionTime: input.transactionTime,
         memo: input.memo,
       );
-      await _loadData();
-      if (mounted) {
-        showAppSnackBar(context, input.isExpense ? '지출을 추가했습니다.' : '수입을 추가했습니다.');
-      }
+      if (!mounted) return;
+      // 다른 달의 내역을 추가했으면 그 달로 옮겨, 방금 추가한 내역이 보이게 합니다.
+      _showMonth(input.transactionTime);
+      showAppSnackBar(context, input.isExpense ? '지출을 추가했습니다.' : '수입을 추가했습니다.');
     } catch (e, stackTrace) {
       if (mounted) {
         showErrorSnackBar(
@@ -356,10 +399,15 @@ class _OutlinedSection extends StatelessWidget {
 }
 
 class _CategoryExpenseChart extends StatelessWidget {
+  final String monthLabel;
   final Map<String, int> totals;
   final List<Color> colors;
 
-  const _CategoryExpenseChart({required this.totals, required this.colors});
+  const _CategoryExpenseChart({
+    required this.monthLabel,
+    required this.totals,
+    required this.colors,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -378,9 +426,9 @@ class _CategoryExpenseChart extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         if (entries.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: Text('이번 달 지출 내역이 없어요.', style: AppTextStyles.caption)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: Text('$monthLabel 지출 내역이 없어요.', style: AppTextStyles.caption)),
           )
         else
           Row(
@@ -601,11 +649,13 @@ class _RecentRecordTile extends StatelessWidget {
 }
 
 class _BudgetGoalSection extends StatelessWidget {
+  final String monthLabel;
   final BudgetModel? budget;
   final int monthExpense;
   final VoidCallback onEdit;
 
   const _BudgetGoalSection({
+    required this.monthLabel,
     required this.budget,
     required this.monthExpense,
     required this.onEdit,
@@ -625,7 +675,7 @@ class _BudgetGoalSection extends StatelessWidget {
               children: [
                 const Icon(Icons.flag_outlined, size: 16, color: _CashDetailScreenState._lineColor),
                 const SizedBox(width: 6),
-                Text('이번 달 지출 목표', style: AppTextStyles.caption.copyWith(color: _CashDetailScreenState._lineColor, fontWeight: FontWeight.w700)),
+                Text('$monthLabel 지출 목표', style: AppTextStyles.caption.copyWith(color: _CashDetailScreenState._lineColor, fontWeight: FontWeight.w700)),
               ],
             ),
             InkWell(
@@ -636,9 +686,9 @@ class _BudgetGoalSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         if (limit == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 4),
-            child: Text('이번 달 지출 목표를 설정해 보세요.', style: AppTextStyles.caption),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text('$monthLabel 지출 목표를 설정해 보세요.', style: AppTextStyles.caption),
           )
         else ...[
           Builder(builder: (context) {
@@ -715,9 +765,10 @@ class _BudgetProgressBar extends StatelessWidget {
 }
 
 class _BudgetGoalDialog extends StatefulWidget {
+  final String monthLabel;
   final int? initialAmount;
 
-  const _BudgetGoalDialog({this.initialAmount});
+  const _BudgetGoalDialog({required this.monthLabel, this.initialAmount});
 
   @override
   State<_BudgetGoalDialog> createState() => _BudgetGoalDialogState();
@@ -741,7 +792,7 @@ class _BudgetGoalDialogState extends State<_BudgetGoalDialog> {
   @override
   Widget build(BuildContext context) {
     return AppDialog(
-      title: '이번 달 지출 목표',
+      title: '${widget.monthLabel} 지출 목표',
       confirmLabel: '저장',
       content: TextField(
         controller: _controller,
