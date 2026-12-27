@@ -284,10 +284,10 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         transactionTime: input.transactionTime,
         memo: input.memo,
       );
-      await _loadData();
-      if (mounted) {
-        showAppSnackBar(context, input.isExpense ? '지출을 추가했습니다.' : '수입을 추가했습니다.');
-      }
+      if (!mounted) return;
+      // 다른 달의 내역을 추가했으면 그 달로 옮겨, 방금 추가한 내역이 보이게 합니다.
+      _showMonth(input.transactionTime);
+      showAppSnackBar(context, input.isExpense ? '지출을 추가했습니다.' : '수입을 추가했습니다.');
     } catch (e, stackTrace) {
       if (mounted) {
         showErrorSnackBar(
