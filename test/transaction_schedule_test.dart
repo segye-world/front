@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:segye_world/api/api_client.dart';
 import 'package:segye_world/screen/cash/cash_detail__screen.dart';
 import 'package:segye_world/screen/cash/cash_records_screen.dart';
+import 'package:segye_world/screen/day/day_detail__screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 일정·카테고리·수입·지출 응답을 흉내 내고, 저장 요청의 본문을 남기는 가짜 서버.
@@ -277,6 +278,40 @@ void main() {
       await tapText(tester, '수정 저장하기');
 
       expect(server.saved.single.$3['scheduleId'], 11);
+    });
+  });
+
+  group('일정 상세 수입·지출 패널', () {
+    Future<void> openPanel(WidgetTester tester) async {
+      await pump(tester, DayDetailScreen(selectedDate: DateTime(2026, 8, 27)));
+      await tapText(tester, '수입 · 지출');
+    }
+
+    testWidgets('보고 있는 날짜의 기존 일정을 골라 추가한다', (tester) async {
+      await openPanel(tester);
+      await tapText(tester, '수입·지출 추가');
+      expect(server.scheduleDates.last, '2026-08-27');
+
+      await chooseSchedule(tester, '선택 안 함', '14:00–16:00 스터디');
+      await enterAmount(tester, '3000');
+      await tapText(tester, '기록 저장하기');
+
+      final (method, path, body) = server.saved.single;
+      expect((method, path), ('POST', '/api/v1/account-records'));
+      expect(body['scheduleId'], 11);
+      expect(body['transactionTime'], '2026-08-27T14:00:00');
+    });
+
+    testWidgets('내역에 일정 이름이 보이고 누르면 수정할 수 있다', (tester) async {
+      server.records = [record(scheduleId: 11, scheduleTitle: '스터디', memo: '커피')];
+      await openPanel(tester);
+      expect(find.text('지출 · 스터디 · 커피'), findsOneWidget);
+
+      await tapText(tester, '지출 · 스터디 · 커피');
+      await chooseSchedule(tester, '14:00–16:00 스터디', '선택 안 함');
+      await tapText(tester, '수정 저장하기');
+      expect(server.saved.single.$1, 'PUT');
+      expect(server.saved.single.$3['scheduleId'], isNull);
     });
   });
 }
