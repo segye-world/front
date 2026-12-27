@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:segye_world/api/api_client.dart';
 import 'package:segye_world/screen/cash/cash_detail__screen.dart';
+import 'package:segye_world/screen/cash/cash_records_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 일정·카테고리·수입·지출 응답을 흉내 내고, 저장 요청의 본문을 남기는 가짜 서버.
@@ -219,6 +220,63 @@ void main() {
       expect(find.text('일정을 불러오지 못했습니다.'), findsNothing);
       await chooseSchedule(tester, '선택 안 함', '14:00–16:00 스터디');
       expect(find.text('14:00'), findsOneWidget);
+    });
+  });
+
+  group('전체 보기에서 수정', () {
+    Future<void> openEditDialog(WidgetTester tester) async {
+      await pump(tester, const CashRecordsScreen());
+      await tapText(tester, '식비');
+      await tapText(tester, '수정');
+    }
+
+    testWidgets('목록과 상세에 연결된 일정 이름이 보인다', (tester) async {
+      server.records = [record(scheduleId: 11, scheduleTitle: '스터디')];
+      await pump(tester, const CashRecordsScreen());
+      expect(find.text('스터디'), findsOneWidget);
+
+      await tapText(tester, '식비');
+      expect(find.text('관련 일정'), findsOneWidget);
+    });
+
+    testWidgets('일정을 바꿔도 저장된 시각은 유지한다', (tester) async {
+      server.records = [record(scheduleId: 11, scheduleTitle: '스터디', memo: '커피')];
+      await openEditDialog(tester);
+      await chooseSchedule(tester, '14:00–16:00 스터디', '18:30–20:00 저녁 약속');
+      await tapText(tester, '수정 저장하기');
+
+      final (method, path, body) = server.saved.single;
+      expect(method, 'PUT');
+      expect(path, '/api/v1/account-records/7');
+      expect(body, {
+        'amount': 5000,
+        'categoryId': 1,
+        'scheduleId': 12,
+        'sourceCategoryId': 2,
+        'transactionTime': '2026-08-27T09:10:00',
+        'memo': '커피',
+      });
+    });
+
+    testWidgets('선택 안 함을 고르면 일정 연결을 해제한다', (tester) async {
+      server.records = [record(scheduleId: 11, scheduleTitle: '스터디')];
+      await openEditDialog(tester);
+      await chooseSchedule(tester, '14:00–16:00 스터디', '선택 안 함');
+      await tapText(tester, '수정 저장하기');
+
+      final body = server.saved.single.$3;
+      expect(body.containsKey('scheduleId'), isTrue);
+      expect(body['scheduleId'], isNull);
+    });
+
+    testWidgets('일정을 불러오지 못해도 기존 연결이 풀리지 않는다', (tester) async {
+      server
+        ..failSchedules = true
+        ..records = [record(scheduleId: 11, scheduleTitle: '스터디')];
+      await openEditDialog(tester);
+      await tapText(tester, '수정 저장하기');
+
+      expect(server.saved.single.$3['scheduleId'], 11);
     });
   });
 }
