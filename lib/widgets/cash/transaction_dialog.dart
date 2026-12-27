@@ -35,16 +35,21 @@ class TransactionInput {
 
 /// 수입·지출 입력 팝업을 띄우고, 저장을 누르면 입력한 내용을 돌려줍니다. 닫으면 null 입니다.
 /// 서버 저장은 부른 쪽에서 합니다.
+///
+/// [record] 를 넘기면 그 내역을 채워 수정 팝업으로 띄웁니다.
+/// [initialDate] 는 새로 추가할 때 처음 골라 둘 날짜이고, 없으면 오늘입니다.
 Future<TransactionInput?> showTransactionDialog(
   BuildContext context, {
   required List<CategoryModel> categories,
   required VoidCallback onManageCategories,
+  AccountRecordModel? record,
+  DateTime? initialDate,
 }) async {
   final expenseCategories =
       categories.where((category) => category.type == 'EXPENSE').toList();
   final incomeCategories =
       categories.where((category) => category.type == 'INCOME').toList();
-  if (incomeCategories.isEmpty) {
+  if (record == null && incomeCategories.isEmpty) {
     showAppSnackBar(
       context,
       '수입·지출을 기록하려면 수입원을 먼저 추가해 주세요.',
@@ -61,6 +66,8 @@ Future<TransactionInput?> showTransactionDialog(
       expenseCategories: expenseCategories,
       incomeCategories: incomeCategories,
       onManageCategories: onManageCategories,
+      record: record,
+      initialDate: initialDate,
     ),
   );
 }
@@ -71,12 +78,17 @@ class TransactionDialog extends StatefulWidget {
   // 수입원(=지출 수단) 목록. 수입 추가에서는 카테고리로, 지출 추가에서는 지출 수단으로 쓰인다.
   final List<CategoryModel> incomeCategories;
   final VoidCallback onManageCategories;
+  // 수정할 내역. 새로 추가할 때는 null 입니다.
+  final AccountRecordModel? record;
+  final DateTime? initialDate;
 
   const TransactionDialog({
     super.key,
     required this.expenseCategories,
     required this.incomeCategories,
     required this.onManageCategories,
+    this.record,
+    this.initialDate,
   });
 
   @override
@@ -89,7 +101,7 @@ class _TransactionDialogState extends State<TransactionDialog> {
   final _memoCtrl = TextEditingController();
   CategoryModel? _selectedCategory;
   CategoryModel? _selectedSourceCategory;
-  DateTime _selectedDate = DateTime.now();
+  late DateTime _selectedDate;
   TimeOfDay _selectedTime = TimeOfDay.now();
 
   /// 시간을 직접 골랐는지. 직접 고른 시간은 일정을 골라도 바꾸지 않습니다.
@@ -107,10 +119,33 @@ class _TransactionDialogState extends State<TransactionDialog> {
   @override
   void initState() {
     super.initState();
-    _isExpense = widget.expenseCategories.isNotEmpty;
-    _selectedCategory = _activeCategories.firstOrNull;
-    _selectedSourceCategory = widget.incomeCategories.firstOrNull;
+    final record = widget.record;
+    if (record == null) {
+      _selectedDate = widget.initialDate ?? DateTime.now();
+      _isExpense = widget.expenseCategories.isNotEmpty;
+      _selectedCategory = _activeCategories.firstOrNull;
+      _selectedSourceCategory = widget.incomeCategories.firstOrNull;
+    } else {
+      _fillFrom(record);
+    }
     _loadSchedules();
+  }
+
+  void _fillFrom(AccountRecordModel record) {
+    _selectedDate = record.transactionTime;
+    _selectedTime = TimeOfDay.fromDateTime(record.transactionTime);
+    // 이미 저장된 시간이므로 일정을 바꿔도 그대로 둡니다.
+    _isTimePicked = true;
+    _isExpense = record.categoryType == 'EXPENSE';
+    _selectedCategory = _activeCategories
+        .where((category) => category.id == record.categoryId)
+        .firstOrNull;
+    _selectedSourceCategory = widget.incomeCategories
+        .where((category) => category.id == record.sourceCategoryId)
+        .firstOrNull;
+    _selectedScheduleId = record.scheduleId;
+    _amountCtrl.text = record.amount.toString();
+    _memoCtrl.text = record.memo ?? '';
   }
 
   Future<void> _loadSchedules() async {
@@ -141,9 +176,23 @@ class _TransactionDialogState extends State<TransactionDialog> {
   String _dateStr(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  /// 드롭다운에 넣을 일정. 이미 연결된 일정은 아직 불러오는 중이거나 다른 날짜의 일정이라
+  /// 목록에 없어도 넣어, 저장할 때 연결이 풀리지 않게 합니다.
+  List<int?> get _scheduleOptions {
+    final ids = _schedules.map((schedule) => schedule.id).toList();
+    return [
+      null,
+      if (_selectedScheduleId != null && !ids.contains(_selectedScheduleId))
+        _selectedScheduleId,
+      ...ids,
+    ];
+  }
+
   String _scheduleLabel(int? id) {
     if (id == null) return '선택 안 함';
-    return _schedules.firstWhere((schedule) => schedule.id == id).label;
+    return _schedules.where((schedule) => schedule.id == id).firstOrNull?.label ??
+        widget.record?.scheduleTitle ??
+        '연결된 일정';
   }
 
   @override
@@ -277,7 +326,7 @@ class _TransactionDialogState extends State<TransactionDialog> {
               _FormDropdown<int?>(
                 icon: Icons.event_note_outlined,
                 value: _selectedScheduleId,
-                items: [null, ..._schedules.map((schedule) => schedule.id)],
+                items: _scheduleOptions,
                 labelOf: _scheduleLabel,
                 onChanged: _selectSchedule,
               ),
@@ -300,14 +349,18 @@ class _TransactionDialogState extends State<TransactionDialog> {
                   },
                   child: const Text('지출 카테고리 추가하기'),
                 ),
-              if (_isExpense && _selectedSourceCategory != null) ...[
+              if (_isExpense && widget.incomeCategories.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const _DialogLabel('지출 수단'),
-                _FormDropdown<CategoryModel>(
+                _FormDropdown<CategoryModel?>(
                   icon: Icons.account_balance_wallet_outlined,
-                  value: _selectedSourceCategory!,
-                  items: widget.incomeCategories,
-                  labelOf: (source) => source.name,
+                  value: _selectedSourceCategory,
+                  items: [
+                    // 지출 수단 없이 저장된 예전 내역은 고르기 전까지 비워 둡니다.
+                    if (_selectedSourceCategory == null) null,
+                    ...widget.incomeCategories,
+                  ],
+                  labelOf: (source) => source?.name ?? '선택 안 함',
                   onChanged: (source) => setState(() => _selectedSourceCategory = source),
                 ),
               ],
@@ -329,7 +382,7 @@ class _TransactionDialogState extends State<TransactionDialog> {
               const SizedBox(height: 22),
               AppPrimaryButton(
                 backgroundColor: activeColor,
-                label: '기록 저장하기',
+                label: widget.record == null ? '기록 저장하기' : '수정 저장하기',
                 onPressed: selectedCategory == null
                     ? null
                     : () {
