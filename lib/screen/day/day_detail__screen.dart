@@ -15,6 +15,7 @@ import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_primary_button.dart';
 import '../../widgets/common/app_snackbar.dart';
@@ -884,6 +885,47 @@ class _DayDetailScreenState extends State<DayDetailScreen> {
     }
   }
 
+  Future<void> _openCategoryManagement() async {
+    if (!mounted) return;
+    await Navigator.of(context).pushNamed(Routes.myExpenseCategory);
+    if (mounted) await _loadFinanceData();
+  }
+
+  /// 수입·지출 패널에서 새 일정을 만들지 않고 내역만 추가합니다. 그날의 기존 일정을 골라 연결할 수 있습니다. (#55)
+  Future<void> _addFinanceEntry() async {
+    final input = await showTransactionDialog(
+      context,
+      categories: _categories,
+      initialDate: _selectedDate,
+      onManageCategories: _openCategoryManagement,
+    );
+    if (input == null) return;
+    try {
+      await AccountRecordApi.create(
+        amount: input.amount,
+        categoryId: input.category.id,
+        sourceCategoryId: input.sourceCategory?.id,
+        scheduleId: input.scheduleId,
+        transactionTime: input.transactionTime,
+        memo: input.memo,
+      );
+      if (!mounted) return;
+      await _loadFinanceData();
+      if (mounted) {
+        showAppSnackBar(context, input.isExpense ? '지출을 추가했습니다.' : '수입을 추가했습니다.');
+      }
+    } catch (e, stackTrace) {
+      if (mounted) {
+        showErrorSnackBar(
+          context,
+          e,
+          fallback: '수입·지출 저장에 실패했습니다.',
+          stackTrace: stackTrace,
+        );
+      }
+    }
+  }
+
   List<String> get _expenseCategories => _categories
       .where((category) => category.type == 'EXPENSE')
       .map((category) => category.name)
@@ -960,6 +1002,7 @@ class _DayDetailScreenState extends State<DayDetailScreen> {
         setState(() => _selectedFinanceCategory = value);
       },
       onSubmitNewSchedule: _submitNewSchedule,
+      onFinanceEntryAdded: _addFinanceEntry,
     );
   }
 
@@ -1915,6 +1958,7 @@ class _DetailPanel extends StatelessWidget {
   final ValueChanged<_FinanceType> onFinanceTypeChanged;
   final ValueChanged<String> onFinanceCategoryChanged;
   final VoidCallback onSubmitNewSchedule;
+  final VoidCallback onFinanceEntryAdded;
 
   const _DetailPanel({
     required this.mode,
@@ -1954,6 +1998,7 @@ class _DetailPanel extends StatelessWidget {
     required this.onFinanceTypeChanged,
     required this.onFinanceCategoryChanged,
     required this.onSubmitNewSchedule,
+    required this.onFinanceEntryAdded,
   });
 
   @override
@@ -1986,7 +2031,10 @@ class _DetailPanel extends StatelessWidget {
                   onSectionEditSaved: onSectionEditSaved,
                   onSectionDeleted: onSectionDeleted,
                 ),
-              _DetailMode.finance => _FinancePanel(entries: financeEntries),
+              _DetailMode.finance => _FinancePanel(
+                  entries: financeEntries,
+                  onAdd: onFinanceEntryAdded,
+                ),
               _DetailMode.add => _ScheduleAddPanel(
                   palette: palette,
                   selectedColorIndex: selectedColorIndex,
@@ -2280,8 +2328,9 @@ class _TodoRow extends StatelessWidget {
 
 class _FinancePanel extends StatelessWidget {
   final List<AccountRecordModel> entries;
+  final VoidCallback onAdd;
 
-  const _FinancePanel({required this.entries});
+  const _FinancePanel({required this.entries, required this.onAdd});
 
   @override
   Widget build(BuildContext context) {
@@ -2293,7 +2342,16 @@ class _FinancePanel extends StatelessWidget {
 
     return ListView(
       padding: const EdgeInsets.all(12),
-      children: grouped.entries.map((group) {
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: OutlinedButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add, size: AppIconSize.inline),
+            label: const Text('수입·지출 추가'),
+          ),
+        ),
+        ...grouped.entries.map((group) {
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
@@ -2345,7 +2403,8 @@ class _FinancePanel extends StatelessWidget {
             ],
           ),
         );
-      }).toList(),
+      }),
+      ],
     );
   }
 }
