@@ -23,10 +23,15 @@ class MonthSelector extends StatelessWidget {
       children: [
         InkWell(onTap: onPrevious, child: const Icon(Icons.chevron_left, size: AppIconSize.inline, color: AppColors.textPrimary)),
         const SizedBox(width: 12),
-        Text('${month.month}월', style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w700)),
+        Text(formatMonth(month), style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(width: 12),
         InkWell(onTap: onNext, child: const Icon(Icons.chevron_right, size: AppIconSize.inline, color: AppColors.textPrimary)),
       ],
     );
   }
 }
+
+/// `11월` 처럼 적고, 올해가 아니면 `2025년 11월` 처럼 연도를 붙입니다.
+String formatMonth(DateTime month) => month.year == DateTime.now().year
+    ? '${month.month}월'
+    : '${month.year}년 ${month.month}월';
