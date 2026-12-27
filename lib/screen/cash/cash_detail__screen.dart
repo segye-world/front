@@ -233,7 +233,7 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   }
 
   Future<void> _showEditBudgetDialog() async {
-    final now = DateTime.now();
+    final month = _visibleMonth;
     final result = await showDialog<int>(
       context: context,
       builder: (_) => _BudgetGoalDialog(
@@ -243,8 +243,9 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
     );
     if (result == null) return;
     try {
-      final saved = await BudgetApi.upsert(year: now.year, month: now.month, limitAmount: result);
-      if (!mounted) return;
+      final saved = await BudgetApi.upsert(year: month.year, month: month.month, limitAmount: result);
+      // 저장하는 사이 다른 달로 옮겼다면 그 달의 목표를 덮지 않습니다.
+      if (!mounted || month != _visibleMonth) return;
       setState(() => _budget = saved);
     } catch (e, stackTrace) {
       if (mounted) {
