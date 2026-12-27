@@ -11,6 +11,7 @@ import '../../services/category_api.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/month_selector.dart';
 import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_snackbar.dart';
@@ -32,6 +33,12 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   static const _blue = AppColors.chartBlue;
   static const _purple = AppColors.chartPurple;
 
+  /// 보고 있는 달의 1일.
+  late DateTime _visibleMonth;
+
+  /// 아래 값들을 불러온 달. 조회에 실패해 [_visibleMonth] 와 다르면 내용 대신 다시 시도를 보여 줍니다.
+  DateTime? _loadedMonth;
+
   List<AccountRecordModel> _recentRecords = [];
   Map<String, int> _expenseTotals = {};
   int _monthIncome = 0;
@@ -43,20 +50,24 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _visibleMonth = DateTime(now.year, now.month);
+    _loadData();
+  }
+
+  void _showMonth(DateTime month) {
+    setState(() => _visibleMonth = DateTime(month.year, month.month));
     _loadData();
   }
 
   Future<void> _loadData() async {
+    final month = _visibleMonth;
     setState(() => _isLoading = true);
     try {
-      final now = DateTime.now();
-      final lastOfMonth = _dateStr(DateTime(now.year, now.month + 1, 0));
-      final firstOfMonth = _dateStr(DateTime(now.year, now.month, 1));
-
       final results = await Future.wait([
-        AccountRecordApi.fetchByDateRange(firstOfMonth, lastOfMonth),
+        AccountRecordApi.fetchMonthly(year: month.year, month: month.month),
         CategoryApi.fetchAll(),
-        BudgetApi.fetch(year: now.year, month: now.month),
+        BudgetApi.fetch(year: month.year, month: month.month),
       ]);
 
       final monthRecords = results[0] as List<AccountRecordModel>;
@@ -75,8 +86,10 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         expenseTotals[r.categoryName] = (expenseTotals[r.categoryName] ?? 0) + r.amount;
       }
 
-      if (!mounted) return;
+      // 기다리는 사이 다른 달로 옮겼다면 늦게 도착한 이전 달 결과는 버립니다.
+      if (!mounted || month != _visibleMonth) return;
       setState(() {
+        _loadedMonth = month;
         _recentRecords = monthRecords.reversed.take(4).toList();
         _expenseTotals = expenseTotals;
         _monthIncome = monthIncome;
@@ -85,7 +98,7 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         _budget = budget;
       });
     } catch (e, stackTrace) {
-      if (mounted) {
+      if (mounted && month == _visibleMonth) {
         showErrorSnackBar(
           context,
           e,
@@ -94,12 +107,9 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && month == _visibleMonth) setState(() => _isLoading = false);
     }
   }
-
-  String _dateStr(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -111,9 +121,27 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            // 불러오는 동안에도 달을 계속 넘길 수 있도록 목록 밖에 둡니다.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: MonthSelector(
+                month: _visibleMonth,
+                onPrevious: () =>
+                    _showMonth(DateTime(_visibleMonth.year, _visibleMonth.month - 1)),
+                onNext: () =>
+                    _showMonth(DateTime(_visibleMonth.year, _visibleMonth.month + 1)),
+              ),
+            ),
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator(color: _primary, strokeWidth: 2))
+                  : _loadedMonth != _visibleMonth
+                  ? Center(
+                      child: TextButton(
+                        onPressed: _loadData,
+                        child: const Text('다시 시도'),
+                      ),
+                    )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
                       children: [
