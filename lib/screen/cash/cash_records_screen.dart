@@ -682,6 +682,10 @@ void _showRecordDetail(BuildContext context, AccountRecordModel record) {
                 const SizedBox(height: 10),
                 _DetailRow(label: '지출 수단', value: record.sourceCategoryName!),
               ],
+              if (record.scheduleTitle != null) ...[
+                const SizedBox(height: 10),
+                _DetailRow(label: '관련 일정', value: record.scheduleTitle!),
+              ],
               const SizedBox(height: 14),
               const Divider(height: 1, color: AppColors.cardBorder),
               const SizedBox(height: 14),
