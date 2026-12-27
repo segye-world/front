@@ -239,4 +239,29 @@ void main() {
       expect(find.text('₩1,000 / ₩50,000'), findsOneWidget);
     });
   });
+
+  group('다른 화면과 이어지기', () {
+    testWidgets('전체 보기는 보고 있던 달로 열린다', (tester) async {
+      await pumpScreen(tester);
+      await goPrevious(tester);
+      await tester.tap(find.text('전체 보기').first);
+      await tester.pumpAndSettle();
+
+      expect(server.rangeStarts, ['$previousKey-01']);
+      expect(find.text(formatMonth(previous)), findsOneWidget);
+    });
+
+    testWidgets('내역을 추가하면 거래한 달로 돌아와 보여 준다', (tester) async {
+      await pumpScreen(tester);
+      await goPrevious(tester);
+      await tester.tap(find.text('+ 수입·지출 추가'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '0'), '7000');
+      await tester.tap(find.text('기록 저장하기'));
+      await tester.pumpAndSettle();
+
+      // 추가 팝업의 기본 날짜는 오늘이므로 이번 달로 옮겨집니다.
+      expectExpense('이번 달', '₩7,000');
+    });
+  });
 }
