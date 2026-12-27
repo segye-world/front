@@ -92,6 +92,9 @@ class _TransactionDialogState extends State<TransactionDialog> {
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
 
+  /// 시간을 직접 골랐는지. 직접 고른 시간은 일정을 골라도 바꾸지 않습니다.
+  bool _isTimePicked = false;
+
   /// 고른 날짜의 일정. 관련 일정 목록에 시작 시각 순으로 보여 줍니다.
   List<ScheduleModel> _schedules = const [];
   bool _isLoadingSchedules = false;
@@ -183,11 +186,24 @@ class _TransactionDialogState extends State<TransactionDialog> {
       context: context,
       initialTime: _selectedTime,
     );
-    if (picked != null) setState(() => _selectedTime = picked);
+    if (picked == null) return;
+    setState(() {
+      _selectedTime = picked;
+      _isTimePicked = true;
+    });
   }
 
   void _selectSchedule(int? id) {
-    setState(() => _selectedScheduleId = id);
+    final schedule = _schedules.where((schedule) => schedule.id == id).firstOrNull;
+    setState(() {
+      _selectedScheduleId = id;
+      if (schedule != null && !_isTimePicked) {
+        _selectedTime = TimeOfDay(
+          hour: schedule.startMinute ~/ 60,
+          minute: schedule.startMinute % 60,
+        );
+      }
+    });
   }
 
   /// 고를 일정이 없는 이유를 드롭다운 아래에 알려 줍니다.
