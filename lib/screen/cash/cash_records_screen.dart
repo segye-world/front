@@ -589,6 +589,23 @@ class _RecordRowState extends State<_RecordRow> {
                   ),
                   const SizedBox(height: 2),
                   Text(_formatDateTime(record.transactionTime), style: AppTextStyles.caption),
+                  if (record.scheduleTitle != null) ...[
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(Icons.event_note_outlined, size: 12, color: AppColors.textTertiary),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            record.scheduleTitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.caption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (record.memo != null && record.memo!.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
