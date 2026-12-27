@@ -229,7 +229,11 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   }
 
   void _openAllRecords(BuildContext context) {
-    Navigator.of(context).pushNamed(Routes.cashRecords).then((_) => _loadData());
+    Navigator.of(context)
+        .pushNamed(Routes.cashRecords, arguments: _visibleMonth)
+        .then((_) {
+      if (mounted) _loadData();
+    });
   }
 
   Future<void> _showEditBudgetDialog() async {
