@@ -237,6 +237,7 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         amount: input.amount,
         categoryId: input.category.id,
         sourceCategoryId: input.sourceCategory?.id,
+        scheduleId: input.scheduleId,
         transactionTime: input.transactionTime,
         memo: input.memo,
       );
