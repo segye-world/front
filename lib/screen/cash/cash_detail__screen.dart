@@ -562,6 +562,11 @@ class _RecentRecordTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIncome = record.categoryType == 'INCOME';
     final amountText = isIncome ? '+${_formatNumber(record.amount)}' : '-${_formatNumber(record.amount)}';
+    // 높이가 정해진 영역이라 줄을 늘리지 않고 일정 이름과 메모를 한 줄에 적습니다.
+    final detail = [
+      if (record.scheduleTitle != null) record.scheduleTitle!,
+      if (record.memo != null && record.memo!.isNotEmpty) record.memo!,
+    ].join(' · ');
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -574,9 +579,7 @@ class _RecentRecordTile extends StatelessWidget {
                 Text(record.categoryName, style: AppTextStyles.caption.copyWith(color: _CashDetailScreenState._lineColor, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text(
-                  record.memo != null && record.memo!.isNotEmpty
-                      ? record.memo!
-                      : (isIncome ? '수입' : '지출'),
+                  detail.isEmpty ? (isIncome ? '수입' : '지출') : detail,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.tiny.copyWith(color: AppColors.textTertiary),
