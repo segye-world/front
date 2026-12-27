@@ -2320,9 +2320,11 @@ class _FinancePanel extends StatelessWidget {
                   dense: true,
                   title: Text(entry.categoryName, style: TextStyle(fontSize: AppTextStyles.caption.fontSize)),
                   subtitle: Text(
-                    entry.memo != null && entry.memo!.isNotEmpty
-                        ? '${entry.categoryType == 'INCOME' ? '수입' : '지출'} · ${entry.memo}'
-                        : (entry.categoryType == 'INCOME' ? '수입' : '지출'),
+                    [
+                      entry.categoryType == 'INCOME' ? '수입' : '지출',
+                      if (entry.scheduleTitle != null) entry.scheduleTitle!,
+                      if (entry.memo != null && entry.memo!.isNotEmpty) entry.memo!,
+                    ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: AppTextStyles.small.fontSize),
