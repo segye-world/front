@@ -211,4 +211,32 @@ void main() {
       expect(formatMonth(DateTime(now.year - 1, 12)), '${now.year - 1}년 12월');
     });
   });
+
+  group('지출 목표', () {
+    testWidgets('보고 있는 달의 목표를 보여 주고 그 달에 저장한다', (tester) async {
+      server.budgets[thisKey] = 50000;
+      await pumpScreen(tester);
+      expect(find.text('₩1,000 / ₩50,000'), findsOneWidget);
+
+      await goPrevious(tester);
+      expect(find.text('${formatMonth(previous)} 지출 목표를 설정해 보세요.'), findsOneWidget);
+
+      await tester.tap(find.text('목표 설정'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '30000');
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+
+      expect(server.saved.single.$2, {
+        'year': previous.year,
+        'month': previous.month,
+        'limitAmount': 30000,
+      });
+      expect(find.text('₩2,000 / ₩30,000'), findsOneWidget);
+
+      // 이번 달 목표는 그대로입니다.
+      await goNext(tester);
+      expect(find.text('₩1,000 / ₩50,000'), findsOneWidget);
+    });
+  });
 }
