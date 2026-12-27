@@ -926,6 +926,40 @@ class _DayDetailScreenState extends State<DayDetailScreen> {
     }
   }
 
+  /// 수입·지출 패널의 내역을 수정합니다. 연결된 일정도 바꾸거나 해제할 수 있습니다. (#55)
+  Future<void> _editFinanceEntry(AccountRecordModel entry) async {
+    final input = await showTransactionDialog(
+      context,
+      categories: _categories,
+      record: entry,
+      onManageCategories: _openCategoryManagement,
+    );
+    if (input == null) return;
+    try {
+      await AccountRecordApi.update(
+        id: entry.id,
+        amount: input.amount,
+        categoryId: input.category.id,
+        scheduleId: input.scheduleId,
+        sourceCategoryId: input.sourceCategory?.id,
+        transactionTime: input.transactionTime,
+        memo: input.memo,
+      );
+      if (!mounted) return;
+      await _loadFinanceData();
+      if (mounted) showAppSnackBar(context, '내역을 수정했습니다.');
+    } catch (e, stackTrace) {
+      if (mounted) {
+        showErrorSnackBar(
+          context,
+          e,
+          fallback: '내역 수정에 실패했습니다.',
+          stackTrace: stackTrace,
+        );
+      }
+    }
+  }
+
   List<String> get _expenseCategories => _categories
       .where((category) => category.type == 'EXPENSE')
       .map((category) => category.name)
@@ -1003,6 +1037,7 @@ class _DayDetailScreenState extends State<DayDetailScreen> {
       },
       onSubmitNewSchedule: _submitNewSchedule,
       onFinanceEntryAdded: _addFinanceEntry,
+      onFinanceEntryTap: _editFinanceEntry,
     );
   }
 
@@ -1959,6 +1994,7 @@ class _DetailPanel extends StatelessWidget {
   final ValueChanged<String> onFinanceCategoryChanged;
   final VoidCallback onSubmitNewSchedule;
   final VoidCallback onFinanceEntryAdded;
+  final ValueChanged<AccountRecordModel> onFinanceEntryTap;
 
   const _DetailPanel({
     required this.mode,
@@ -1999,6 +2035,7 @@ class _DetailPanel extends StatelessWidget {
     required this.onFinanceCategoryChanged,
     required this.onSubmitNewSchedule,
     required this.onFinanceEntryAdded,
+    required this.onFinanceEntryTap,
   });
 
   @override
@@ -2034,6 +2071,7 @@ class _DetailPanel extends StatelessWidget {
               _DetailMode.finance => _FinancePanel(
                   entries: financeEntries,
                   onAdd: onFinanceEntryAdded,
+                  onEntryTap: onFinanceEntryTap,
                 ),
               _DetailMode.add => _ScheduleAddPanel(
                   palette: palette,
@@ -2329,8 +2367,13 @@ class _TodoRow extends StatelessWidget {
 class _FinancePanel extends StatelessWidget {
   final List<AccountRecordModel> entries;
   final VoidCallback onAdd;
+  final ValueChanged<AccountRecordModel> onEntryTap;
 
-  const _FinancePanel({required this.entries, required this.onAdd});
+  const _FinancePanel({
+    required this.entries,
+    required this.onAdd,
+    required this.onEntryTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2352,58 +2395,62 @@ class _FinancePanel extends StatelessWidget {
           ),
         ),
         ...grouped.entries.map((group) {
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: AppColors.primaryTint,
-            border: Border.all(color: AppColors.cardBorder),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: double.infinity,
-                color: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                child: Text(
-                  group.key,
-                  style: AppTextStyles.caption.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              ...group.value.map(
-                (entry) => ListTile(
-                  dense: true,
-                  title: Text(entry.categoryName, style: TextStyle(fontSize: AppTextStyles.caption.fontSize)),
-                  subtitle: Text(
-                    [
-                      entry.categoryType == 'INCOME' ? '수입' : '지출',
-                      if (entry.scheduleTitle != null) entry.scheduleTitle!,
-                      if (entry.memo != null && entry.memo!.isNotEmpty) entry.memo!,
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: AppTextStyles.small.fontSize),
-                  ),
-                  trailing: Text(
-                    _formatAmount(
-                      entry.categoryType == 'INCOME' ? entry.amount : -entry.amount,
-                    ),
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: AppColors.primaryTint,
+              border: Border.all(color: AppColors.cardBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  color: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Text(
+                    group.key,
                     style: AppTextStyles.caption.copyWith(
+                      color: Colors.white,
                       fontWeight: FontWeight.w700,
-                      color: entry.categoryType == 'INCOME'
-                          ? AppColors.income
-                          : AppColors.expense,
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
-      }),
+                ...group.value.map(
+                  (entry) => Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      dense: true,
+                      onTap: () => onEntryTap(entry),
+                      title: Text(entry.categoryName, style: TextStyle(fontSize: AppTextStyles.caption.fontSize)),
+                      subtitle: Text(
+                        [
+                          entry.categoryType == 'INCOME' ? '수입' : '지출',
+                          if (entry.scheduleTitle != null) entry.scheduleTitle!,
+                          if (entry.memo != null && entry.memo!.isNotEmpty) entry.memo!,
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: AppTextStyles.small.fontSize),
+                      ),
+                      trailing: Text(
+                        _formatAmount(
+                          entry.categoryType == 'INCOME' ? entry.amount : -entry.amount,
+                        ),
+                        style: AppTextStyles.caption.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: entry.categoryType == 'INCOME'
+                              ? AppColors.income
+                              : AppColors.expense,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
       ],
     );
   }
