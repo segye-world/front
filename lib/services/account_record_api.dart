@@ -8,10 +8,18 @@ class AccountRecordApi {
       fetchByDateRange(date, date);
 
   static Future<List<AccountRecordModel>> fetchByDateRange(
-      String from, String to) async {
-    final response = await ApiClient.get(
-      '/api/v1/account-records?from=$from&to=$to',
-    );
+          String from, String to) =>
+      _fetch('/api/v1/account-records?from=$from&to=$to');
+
+  /// 한 달(1일~말일)의 내역을 거래 시각 순으로 불러옵니다.
+  static Future<List<AccountRecordModel>> fetchMonthly({
+    required int year,
+    required int month,
+  }) =>
+      _fetch('/api/v1/account-records/monthly?year=$year&month=$month');
+
+  static Future<List<AccountRecordModel>> _fetch(String path) async {
+    final response = await ApiClient.get(path);
     if (response.statusCode != 200) throw Exception('가계부 조회 실패');
     final body =
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
