@@ -39,6 +39,7 @@ class NotificationService {
   // 실제 알림은 0부터 순번을 쓰므로 겹치지 않게 큰 값으로 고정합니다.
   static const _testId = 1000000;
   static const _testDelay = Duration(minutes: 1);
+  static const _overdueDelay = Duration(seconds: 3);
   static const _permissionAskedKey = 'notif_permission_asked';
   static const _channelId = 'todo_reminders';
   static const _channelName = '할 일 알림';
@@ -230,11 +231,16 @@ class NotificationService {
       var planned = const <PlannedNotification>[];
       if (settings.anyEnabled) {
         final (schedules, todos) = await _fetchUpcoming();
+        final now = DateTime.now();
         planned = planNotifications(
           schedules: schedules,
           todos: todos,
           settings: settings,
-          now: DateTime.now(),
+          now: now,
+          unfired: {
+            for (final n in await fetchScheduled())
+              if (n.at case final at? when !at.isAfter(now)) (at, n.title),
+          },
         );
       }
       if (generation != _generation) return;
@@ -276,18 +282,22 @@ class NotificationService {
     required String body,
     required String date,
     required DateTime at,
-  }) => _plugin.zonedSchedule(
-    id: id,
-    title: title,
-    body: body,
-    payload: _payload(date, at),
-    // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
-    scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-    notificationDetails: _details(body),
-    // 정확한 알람(SCHEDULE_EXACT_ALARM)은 Android 14+ 에서 사용자 승인이 필요해 쓰지 않습니다.
-    // 절전 중에는 몇 분 늦게 울릴 수 있습니다.
-    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-  );
+  }) {
+    // 예정 시각이 지났지만 아직 울리지 않은 알림은 지난 시각으로 걸 수 없어 곧바로 울리게 합니다.
+    final soon = DateTime.now().add(_overdueDelay);
+    return _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      payload: _payload(date, at),
+      // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
+      scheduledDate: tz.TZDateTime.from(at.isAfter(soon) ? at : soon, tz.UTC),
+      notificationDetails: _details(body),
+      // 정확한 알람(SCHEDULE_EXACT_ALARM)은 Android 14+ 에서 사용자 승인이 필요해 쓰지 않습니다.
+      // 대신 Android 가 늦게 울릴 수 있습니다. 미리 걸수록 허용 폭이 커져 최대 1시간입니다.
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
 
   Future<(List<ScheduleModel>, List<TodoModel>)> _fetchUpcoming() async {
     final now = DateTime.now();
