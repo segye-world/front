@@ -12,6 +12,12 @@ class FakeNotificationChannel {
   final active = <int>{};
   final calls = <String>[];
   bool permitted = true;
+
+  /// 정확한 알람을 허용했다고 답할지.
+  bool exactAllowed = false;
+
+  /// 허용했다고 답한 뒤 예약할 때는 거절합니다. 그 사이 권한이 꺼진 상황입니다.
+  bool rejectExact = false;
   String? launchPayload;
   void Function()? onScheduled;
 
@@ -32,6 +38,12 @@ class FakeNotificationChannel {
     String payload = '2027-01-01|2027-01-01T22:00:00.000',
   }) => pending[id] = {'id': id, 'title': title, 'payload': payload};
 
+  static String modeOf(Map<dynamic, dynamic> request) =>
+      (request['platformSpecifics'] as Map)['scheduleMode'] as String;
+
+  /// 지금 예약된 알림들이 쓰는 예약 방식.
+  Set<String> get modes => pending.values.map(modeOf).toSet();
+
   /// 예약된 알림이 울려 알림창에 뜬 상태로 바꿉니다.
   void fire(int id) {
     pending.remove(id);
@@ -47,6 +59,8 @@ class FakeNotificationChannel {
       case 'areNotificationsEnabled':
       case 'requestNotificationsPermission':
         return permitted;
+      case 'canScheduleExactNotifications':
+        return exactAllowed;
       case 'getNotificationAppLaunchDetails':
         return {
           'notificationLaunchedApp': launchPayload != null,
@@ -57,6 +71,9 @@ class FakeNotificationChannel {
           },
         };
       case 'zonedSchedule':
+        if (rejectExact && modeOf(args as Map) == 'exactAllowWhileIdle') {
+          throw PlatformException(code: 'exact_alarms_not_permitted');
+        }
         pending[(args as Map)['id'] as int] = args;
         onScheduled?.call();
       case 'cancel':
