@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -19,6 +20,12 @@ val dartDefines: Map<String, String> =
         }
         ?.toMap()
         ?: emptyMap()
+
+// 업로드 키 정보. 저장소에 올리지 않으며, android/key.properties.example 을 복사해서 만든다.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.reader(Charsets.UTF_8).use { load(it) }
+}
 
 android {
     namespace = "com.onharu.app"
@@ -49,11 +56,22 @@ android {
         manifestPlaceholders["kakaoNativeAppKey"] = dartDefines["KAKAO_NATIVE_APP_KEY"] ?: ""
     }
 
+    signingConfigs {
+        if (!keystoreProperties.isEmpty) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // key.properties 가 없는 PC 에서도 `flutter run --release` 는 되도록 디버그 키로 서명한다.
+            // 스토어에 올릴 파일은 tool/build_release.sh 로 만들고, 이 스크립트는 업로드 키가 없으면 멈춘다.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }
