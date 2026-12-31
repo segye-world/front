@@ -13,6 +13,7 @@ class FakeNotificationChannel {
   final calls = <String>[];
   bool permitted = true;
   String? launchPayload;
+  void Function()? onScheduled;
 
   void install() {
     AndroidFlutterLocalNotificationsPlugin.registerWith();
@@ -57,6 +58,7 @@ class FakeNotificationChannel {
         };
       case 'zonedSchedule':
         pending[(args as Map)['id'] as int] = args;
+        onScheduled?.call();
       case 'cancel':
         pending.remove((args as Map)['id']);
         active.remove(args['id']);
