@@ -14,3 +14,18 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## 릴리즈 빌드 (Android)
+
+### 1. 업로드 키 만들기 (처음 한 번)
+
+저장소 밖의 폴더에 키스토어를 만듭니다. 비밀번호는 명령을 실행하면 물어봅니다.
+
+```powershell
+mkdir "$HOME\keys"
+keytool -genkeypair -v -keystore "$HOME\keys\onharu-upload.jks" -storetype PKCS12 -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+`android/key.properties.example`을 `android/key.properties`로 복사하고 키스토어 경로와 비밀번호를 채웁니다. PKCS12 키스토어는 `storePassword`와 `keyPassword`가 같습니다.
+
+키스토어와 비밀번호는 팀 비밀 저장소에 백업합니다. 저장소·이슈·채팅에는 올리지 않습니다.
