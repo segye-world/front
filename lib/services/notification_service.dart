@@ -55,6 +55,8 @@ class NotificationService {
   Timer? _debounce;
   Future<void>? _running;
   bool _rerun = false;
+  // 예약 요청이 기기에 닿기 전에 시작된 재계산도 테스트 알림을 남기게 합니다.
+  bool _testRequested = false;
   // 로그아웃 시 올라갑니다. 진행 중이던 동기화가 로그아웃 뒤에 알림을 다시 걸지 못하게 막습니다.
   int _generation = 0;
 
@@ -125,6 +127,9 @@ class NotificationService {
   /// 디버그 빌드가 아니거나 알림을 쓸 수 없으면 null 을 돌려줍니다.
   Future<DateTime?> scheduleTest() async {
     if (!kDebugMode || !_ready) return null;
+    // 돌고 있는 재계산은 이미 전체 삭제를 정했을 수 있어 끝난 뒤에 겁니다.
+    await _running;
+    _testRequested = true;
     final at = DateTime.now().add(_testDelay);
     await _schedule(
       id: _testId,
@@ -187,6 +192,7 @@ class NotificationService {
   /// 로그아웃·회원 탈퇴 시 예약된 알림을 모두 지웁니다.
   Future<void> clear() async {
     _loggedIn = false;
+    _testRequested = false;
     _generation++;
     _debounce?.cancel();
     if (!_ready) return;
@@ -233,7 +239,7 @@ class NotificationService {
       }
       if (generation != _generation) return;
 
-      await _plugin.cancelAll();
+      await _cancelForSync();
       for (var i = 0; i < planned.length; i++) {
         final n = planned[i];
         await _schedule(
@@ -246,6 +252,19 @@ class NotificationService {
       }
     } catch (e) {
       debugPrint('알림 재계산 실패: $e');
+    }
+  }
+
+  /// 재계산 전에 이전 알림을 지웁니다. 디버그 빌드에서 걸어 둔 테스트 알림은 남깁니다.
+  Future<void> _cancelForSync() async {
+    if (!kDebugMode) return _plugin.cancelAll();
+    final ids = {
+      for (final r in await _plugin.pendingNotificationRequests()) r.id,
+      for (final n in await _plugin.getActiveNotifications()) ?n.id,
+    };
+    if (!_testRequested && !ids.contains(_testId)) return _plugin.cancelAll();
+    for (final id in ids) {
+      if (id != _testId) await _plugin.cancel(id: id);
     }
   }
 
