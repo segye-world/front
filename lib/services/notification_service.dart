@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -50,7 +49,7 @@ class NotificationService {
       >();
 
   Future<void> init() async {
-    if (kIsWeb || !Platform.isAndroid) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(
