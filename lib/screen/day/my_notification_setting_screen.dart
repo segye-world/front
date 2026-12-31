@@ -33,6 +33,7 @@ class _MyNotificationSettingScreenState
   NotificationSettings? _saved;
   NotificationSettings? _draft;
   bool _permitted = true;
+  bool _exactAllowed = true;
   bool _saving = false;
   List<ScheduledNotification> _scheduled = const [];
 
@@ -62,11 +63,13 @@ class _MyNotificationSettingScreenState
   Future<void> _load() async {
     final settings = await NotificationSettings.load();
     final permitted = await _service.isPermitted();
+    final exactAllowed = await _service.canScheduleExact();
     if (!mounted) return;
     setState(() {
       _saved = settings;
       _draft = settings;
       _permitted = permitted;
+      _exactAllowed = exactAllowed;
     });
     await _refreshScheduled();
   }
@@ -79,7 +82,12 @@ class _MyNotificationSettingScreenState
 
   Future<void> _refreshPermission() async {
     final permitted = await _service.isPermitted();
-    if (mounted) setState(() => _permitted = permitted);
+    final exactAllowed = await _service.canScheduleExact();
+    if (!mounted) return;
+    setState(() {
+      _permitted = permitted;
+      _exactAllowed = exactAllowed;
+    });
   }
 
   Future<void> _toggle(
@@ -173,8 +181,15 @@ class _MyNotificationSettingScreenState
             message: '기기 알림이 꺼져 있어 알림을 받을 수 없어요.',
             actionLabel: '설정 열기',
             onAction: _service.openSystemSettings,
+          )
+        else if (!_exactAllowed)
+          _NoticeBox(
+            message: '알림이 늦게 울릴 수 있어요. 제시간에 받으려면 알람 권한을 켜 주세요.',
+            actionLabel: '설정 열기',
+            onAction: _service.openExactAlarmSettings,
           ),
-        if (!_service.isSupported || !_permitted) const SizedBox(height: 16),
+        if (!_service.isSupported || !_permitted || !_exactAllowed)
+          const SizedBox(height: 16),
         _NotificationTile(
           icon: Icons.calendar_today_outlined,
           title: '일정 시작 알림',
