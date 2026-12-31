@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/notification_service.dart';
@@ -11,7 +12,13 @@ import '../../widgets/template/base_scaffold.dart';
 import '../../widgets/template/bottom_nav_layout.dart';
 
 class MyNotificationSettingScreen extends StatefulWidget {
-  const MyNotificationSettingScreen({super.key});
+  const MyNotificationSettingScreen({
+    super.key,
+    this.showDebugTools = kDebugMode,
+  });
+
+  /// 알림 확인용 버튼과 예약 목록을 보일지. 디버그 빌드가 아니면 true 여도 보이지 않습니다.
+  final bool showDebugTools;
 
   @override
   State<MyNotificationSettingScreen> createState() =>
@@ -27,6 +34,8 @@ class _MyNotificationSettingScreenState
   NotificationSettings? _draft;
   bool _permitted = true;
   bool _saving = false;
+
+  bool get _showDebugTools => kDebugMode && widget.showDebugTools;
 
   @override
   void initState() {
@@ -89,6 +98,16 @@ class _MyNotificationSettingScreenState
       );
     }
     return granted;
+  }
+
+  Future<void> _scheduleTest() async {
+    if (!await _ensurePermitted()) return;
+    final at = await _service.scheduleTest();
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      at == null ? '테스트 알림을 예약하지 못했어요.' : '1분 뒤 테스트 알림이 울려요.',
+    );
   }
 
   Future<void> _save() async {
@@ -179,6 +198,12 @@ class _MyNotificationSettingScreenState
           onChanged: null,
           badge: '준비 중',
         ),
+        if (_showDebugTools) ...[
+          const SizedBox(height: 24),
+          const Text('알림 확인 (디버그 전용)', style: AppTextStyles.subtitle),
+          const SizedBox(height: 8),
+          AppPrimaryButton(label: '1분 뒤 테스트 알림', onPressed: _scheduleTest),
+        ],
       ],
     );
   }
