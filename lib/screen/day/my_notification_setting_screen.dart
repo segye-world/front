@@ -67,24 +67,28 @@ class _MyNotificationSettingScreenState
     NotificationSettings next, {
     required bool turnedOn,
   }) async {
-    // 켜려는데 권한이 없으면 먼저 묻고, 거절하면 스위치는 꺼진 채로 두고 설정 앱으로 안내합니다.
-    if (turnedOn && !_permitted) {
-      final granted = await _service.requestPermission();
-      if (!mounted) return;
-      setState(() => _permitted = granted);
-      if (!granted) {
-        showAppSnackBar(
-          context,
-          '기기 설정에서 알림을 허용해 주세요.',
-          action: SnackBarAction(
-            label: '설정 열기',
-            onPressed: _service.openSystemSettings,
-          ),
-        );
-        return;
-      }
+    // 켜려는데 권한이 없으면 스위치는 꺼진 채로 둡니다.
+    if (turnedOn && !await _ensurePermitted()) return;
+    if (mounted) setState(() => _draft = next);
+  }
+
+  /// 권한이 없으면 먼저 묻고, 거절하면 설정 앱으로 안내합니다.
+  Future<bool> _ensurePermitted() async {
+    if (_permitted) return true;
+    final granted = await _service.requestPermission();
+    if (!mounted) return false;
+    setState(() => _permitted = granted);
+    if (!granted) {
+      showAppSnackBar(
+        context,
+        '기기 설정에서 알림을 허용해 주세요.',
+        action: SnackBarAction(
+          label: '설정 열기',
+          onPressed: _service.openSystemSettings,
+        ),
+      );
     }
-    setState(() => _draft = next);
+    return granted;
   }
 
   Future<void> _save() async {
