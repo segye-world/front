@@ -39,3 +39,8 @@ API_BASE_URL=https://<서버 주소> KAKAO_NATIVE_APP_KEY=<네이티브 앱 키>
 ```
 
 결과물은 `build/app/outputs/bundle/release/app-release.aab`입니다.
+
+### 3. 업로드 전 확인
+
+- 업로드 키와 Play 앱 서명 키의 키 해시를 Kakao Developers에 등록했는지 확인합니다. 빠지면 카카오 로그인이 실패합니다.
+- 릴리즈 빌드를 실기기에 설치해 로그인, 일정·수입·지출 조회와 저장, 알림을 확인합니다.
