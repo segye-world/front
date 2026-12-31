@@ -61,6 +61,27 @@ void main() {
     expect(ringAt.difference(now), lessThan(const Duration(minutes: 1)));
   });
 
+  test('한 시간 넘게 지난 알림은 기기에 기록이 남아 있어도 다시 울리지 않는다', () async {
+    // 강제 종료처럼 알람만 지워진 경우 예약 기록은 남아 있습니다.
+    final now = DateTime.now();
+    final due = DateTime(now.year, now.month, now.day, now.hour, now.minute - 61);
+    dio.httpClientAdapter = _TodoPerDayAdapter(
+      startMinute: now.hour * 60 + now.minute - 61 + 30,
+    );
+    device.addPending(
+      id: 0,
+      title: '30분 뒤 「일정」 시작',
+      payload: '2027-01-01|${due.toIso8601String()}',
+    );
+
+    await service.sync();
+
+    expect(
+      (await service.fetchScheduled()).where((n) => !n.at!.isAfter(now)),
+      isEmpty,
+    );
+  });
+
   test('알림을 거는 도중 로그아웃하면 남은 알림을 더 걸지 않는다', () async {
     final firstScheduled = Completer<void>();
     device.onScheduled = () {
