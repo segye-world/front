@@ -1,0 +1,11 @@
+# 아이콘 원본을 바꾸면 `dart run flutter_launcher_icons` 를 다시 실행합니다.
+flutter_launcher_icons:
+  image_path: "assets/branding/onharu-app-icon.png"
+
+  android: true
+  adaptive_icon_background: "#FDF1F1"
+  adaptive_icon_foreground: "assets/branding/onharu-app-icon-foreground.png"
+  adaptive_icon_monochrome: "assets/branding/onharu-app-icon-monochrome.png"
+
+  ios: true
+  remove_alpha_ios: true
