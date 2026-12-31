@@ -241,6 +241,8 @@ class NotificationService {
 
       await _cancelForSync();
       for (var i = 0; i < planned.length; i++) {
+        // 거는 도중 로그아웃하면 clear() 가 지운 뒤에 다시 걸지 않도록 멈춥니다.
+        if (generation != _generation) return;
         final n = planned[i];
         await _schedule(
           id: i,
