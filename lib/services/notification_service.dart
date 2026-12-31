@@ -36,6 +36,9 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const _syncDays = 7;
+  // 실제 알림은 0부터 순번을 쓰므로 겹치지 않게 큰 값으로 고정합니다.
+  static const _testId = 1000000;
+  static const _testDelay = Duration(minutes: 1);
   static const _permissionAskedKey = 'notif_permission_asked';
   static const _channelId = 'todo_reminders';
   static const _channelName = '할 일 알림';
@@ -115,6 +118,22 @@ class NotificationService {
       }
       return a.at!.compareTo(b.at!);
     });
+  }
+
+  /// 1분 뒤 울리는 테스트 알림을 겁니다. 다시 부르면 앞서 건 테스트 알림을 대신합니다.
+  /// 실제 알림과 같은 채널·예약 방식을 써서 기기에서 알림이 울리는지 확인합니다.
+  /// 디버그 빌드가 아니거나 알림을 쓸 수 없으면 null 을 돌려줍니다.
+  Future<DateTime?> scheduleTest() async {
+    if (!kDebugMode || !_ready) return null;
+    final at = DateTime.now().add(_testDelay);
+    await _schedule(
+      id: _testId,
+      title: '테스트 알림',
+      body: '${_formatTime(at)}에 울리도록 예약한 알림이에요',
+      date: _formatDate(at),
+      at: at,
+    );
+    return at;
   }
 
   /// 로그인 후 처음 열 날짜. 로그인 전에 누른 알림이 있으면 그 날짜, 없으면 null 입니다.
@@ -277,6 +296,11 @@ class NotificationService {
       '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
+
+  static String _formatTime(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:'
+      '${d.minute.toString().padLeft(2, '0')}:'
+      '${d.second.toString().padLeft(2, '0')}';
 
   static NotificationDetails _details(String body) => NotificationDetails(
     android: AndroidNotificationDetails(
