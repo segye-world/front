@@ -217,23 +217,37 @@ class NotificationService {
       await _plugin.cancelAll();
       for (var i = 0; i < planned.length; i++) {
         final n = planned[i];
-        await _plugin.zonedSchedule(
+        await _schedule(
           id: i,
           title: n.title,
           body: n.body,
-          payload: _payload(n.date, n.at),
-          // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
-          scheduledDate: tz.TZDateTime.from(n.at, tz.UTC),
-          notificationDetails: _details(n.body),
-          // 정확한 알람(SCHEDULE_EXACT_ALARM)은 Android 14+ 에서 사용자 승인이 필요해 쓰지 않습니다.
-          // 절전 중에는 몇 분 늦게 울릴 수 있습니다.
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          date: n.date,
+          at: n.at,
         );
       }
     } catch (e) {
       debugPrint('알림 재계산 실패: $e');
     }
   }
+
+  Future<void> _schedule({
+    required int id,
+    required String title,
+    required String body,
+    required String date,
+    required DateTime at,
+  }) => _plugin.zonedSchedule(
+    id: id,
+    title: title,
+    body: body,
+    payload: _payload(date, at),
+    // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
+    scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+    notificationDetails: _details(body),
+    // 정확한 알람(SCHEDULE_EXACT_ALARM)은 Android 14+ 에서 사용자 승인이 필요해 쓰지 않습니다.
+    // 절전 중에는 몇 분 늦게 울릴 수 있습니다.
+    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+  );
 
   Future<(List<ScheduleModel>, List<TodoModel>)> _fetchUpcoming() async {
     final now = DateTime.now();
