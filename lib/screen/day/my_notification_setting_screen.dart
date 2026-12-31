@@ -57,7 +57,13 @@ class _MyNotificationSettingScreenState
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     _refreshPermission();
-    _refreshScheduled();
+    _refreshAfterResync();
+  }
+
+  // 권한이 바뀌어 다시 예약하는 중이면 끝난 뒤의 목록을 보여줍니다.
+  Future<void> _refreshAfterResync() async {
+    await _service.onResume();
+    await _refreshScheduled();
   }
 
   Future<void> _load() async {
