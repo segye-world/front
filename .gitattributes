@@ -1,0 +1,2 @@
+# Windows 에서 받아도 셸 스크립트가 실행되도록 줄바꿈을 LF 로 고정합니다.
+*.sh text eol=lf

@@ -16,6 +16,10 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
+#
+# 버전 규칙: x.y.z+N
+# - x.y.z 는 사용자에게 보이는 버전, N 은 Play 의 versionCode 입니다.
+# - Play Console 에 올릴 때마다 N 을 1씩 올립니다. x.y.z 를 바꿔도 N 은 되돌리지 않습니다.
 version: 1.0.0+1
 
 environment:
