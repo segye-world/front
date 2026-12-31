@@ -69,9 +69,9 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // key.properties 가 없는 PC 에서도 `flutter run --release` 는 되도록 디버그 키로 서명한다.
+            // 스토어에 올릴 파일은 tool/build_release.sh 로 만들고, 이 스크립트는 업로드 키가 없으면 멈춘다.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }
