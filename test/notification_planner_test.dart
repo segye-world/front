@@ -130,6 +130,33 @@ void main() {
     expect(result.map((n) => n.at), [DateTime(2026, 10, 6, 22)]);
   });
 
+  test('지난 시각이라도 아직 울리지 않은 알림은 남긴다', () {
+    final result = planNotifications(
+      schedules: [schedule(1)],
+      todos: [todo(1, scheduleId: 1)],
+      settings: const NotificationSettings(dailyWrapUp: false),
+      now: DateTime(2026, 10, 6, 13, 40),
+      unfired: {(DateTime(2026, 10, 6, 13, 30), '30분 뒤 「일정1」 시작')},
+    );
+
+    expect(result.map((n) => n.at), [
+      DateTime(2026, 10, 6, 13, 30),
+      DateTime(2026, 10, 6, 15, 50),
+    ]);
+  });
+
+  test('아직 울리지 않았어도 할 일을 끝냈으면 뺀다', () {
+    final result = planNotifications(
+      schedules: [schedule(1)],
+      todos: [todo(1, scheduleId: 1, done: true)],
+      settings: const NotificationSettings(),
+      now: DateTime(2026, 10, 6, 13, 40),
+      unfired: {(DateTime(2026, 10, 6, 13, 30), '30분 뒤 「일정1」 시작')},
+    );
+
+    expect(result, isEmpty);
+  });
+
   test('여러 날짜에 걸친 할 일은 날짜별로 마무리 알림을 만든다', () {
     final result = plan(
       [],
