@@ -38,25 +38,17 @@ class AuthLayout extends StatelessWidget {
   }
 }
 
+/// 로그인 화면에 보여주는 온하루 심볼.
 class AuthSymbol extends StatelessWidget {
-  final IconData icon;
-
-  const AuthSymbol({super.key, this.icon = Icons.calendar_month_outlined});
+  const AuthSymbol({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Image.asset(
+      'assets/branding/onharu-symbol.png',
       width: 96,
       height: 96,
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: [Color(0xFFE0A7FF), Color(0xFFF9E89A)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-      child: Icon(icon, size: 50, color: AppColors.primary),
+      semanticLabel: '온하루',
     );
   }
 }
