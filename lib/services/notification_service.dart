@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -15,6 +14,21 @@ import 'notification_settings.dart';
 import 'schedule_api.dart';
 import 'todo_api.dart';
 
+/// 기기에 예약되어 아직 울리지 않은 알림.
+class ScheduledNotification {
+  final int id;
+  final String title;
+
+  /// 울릴 예정 시각. 이전 버전이 걸어 둔 알림은 알 수 없어 null 입니다.
+  final DateTime? at;
+
+  const ScheduledNotification({
+    required this.id,
+    required this.title,
+    required this.at,
+  });
+}
+
 /// 기기 로컬 예약 알림. 서버 푸시 없이, 일정·할 일이 바뀔 때마다
 /// 앞으로 [_syncDays]일치 알림을 전부 지우고 다시 겁니다.
 class NotificationService {
@@ -22,6 +36,10 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const _syncDays = 7;
+  // 실제 알림은 0부터 순번을 쓰므로 겹치지 않게 큰 값으로 고정합니다.
+  static const _testId = 1000000;
+  static const _testDelay = Duration(minutes: 1);
+  static const _overdueDelay = Duration(seconds: 3);
   static const _permissionAskedKey = 'notif_permission_asked';
   static const _channelId = 'todo_reminders';
   static const _channelName = '할 일 알림';
@@ -38,6 +56,8 @@ class NotificationService {
   Timer? _debounce;
   Future<void>? _running;
   bool _rerun = false;
+  // 예약 요청이 기기에 닿기 전에 시작된 재계산도 테스트 알림을 남기게 합니다.
+  bool _testRequested = false;
   // 로그아웃 시 올라갑니다. 진행 중이던 동기화가 로그아웃 뒤에 알림을 다시 걸지 못하게 막습니다.
   int _generation = 0;
 
@@ -50,7 +70,7 @@ class NotificationService {
       >();
 
   Future<void> init() async {
-    if (kIsWeb || !Platform.isAndroid) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(
@@ -84,6 +104,44 @@ class NotificationService {
     await _android?.openAppNotificationSettings();
   }
 
+  /// 기기에 예약된 알림을 예정 시각 순으로 돌려줍니다. 시각을 모르는 알림은 맨 뒤에 둡니다.
+  Future<List<ScheduledNotification>> fetchScheduled() async {
+    if (!_ready) return const [];
+    final requests = await _plugin.pendingNotificationRequests();
+    return [
+      for (final r in requests)
+        ScheduledNotification(
+          id: r.id,
+          title: r.title ?? '',
+          at: _parseScheduledAt(r.payload),
+        ),
+    ]..sort((a, b) {
+      if (a.at == null || b.at == null) {
+        return (a.at == null ? 1 : 0) - (b.at == null ? 1 : 0);
+      }
+      return a.at!.compareTo(b.at!);
+    });
+  }
+
+  /// 1분 뒤 울리는 테스트 알림을 겁니다. 다시 부르면 앞서 건 테스트 알림을 대신합니다.
+  /// 실제 알림과 같은 채널·예약 방식을 써서 기기에서 알림이 울리는지 확인합니다.
+  /// 디버그 빌드가 아니거나 알림을 쓸 수 없으면 null 을 돌려줍니다.
+  Future<DateTime?> scheduleTest() async {
+    if (!kDebugMode || !_ready) return null;
+    // 돌고 있는 재계산은 이미 전체 삭제를 정했을 수 있어 끝난 뒤에 겁니다.
+    await _running;
+    _testRequested = true;
+    final at = DateTime.now().add(_testDelay);
+    await _schedule(
+      id: _testId,
+      title: '테스트 알림',
+      body: '${_formatTime(at)}에 울리도록 예약한 알림이에요',
+      date: _formatDate(at),
+      at: at,
+    );
+    return at;
+  }
+
   /// 로그인 후 처음 열 날짜. 로그인 전에 누른 알림이 있으면 그 날짜, 없으면 null 입니다.
   DateTime? takePendingDate() {
     final date = _pendingDate;
@@ -107,8 +165,18 @@ class NotificationService {
     );
   }
 
+  // 예약 목록에는 울릴 시각이 없어 payload 에 "열 날짜|예정 시각" 으로 함께 담습니다.
+  // 이전 버전이 걸어 둔 알림은 날짜만 있습니다.
+  static String _payload(String date, DateTime at) =>
+      '$date|${at.toIso8601String()}';
+
   static DateTime? _parseDate(String? payload) =>
-      payload == null ? null : DateTime.tryParse(payload);
+      payload == null ? null : DateTime.tryParse(payload.split('|').first);
+
+  static DateTime? _parseScheduledAt(String? payload) {
+    final parts = payload?.split('|') ?? const [];
+    return parts.length < 2 ? null : DateTime.tryParse(parts[1]);
+  }
 
   /// 로그인 직후 호출합니다. 처음 한 번만 권한을 묻고, 알림을 다시 계산합니다.
   Future<void> onLogin() async {
@@ -125,6 +193,7 @@ class NotificationService {
   /// 로그아웃·회원 탈퇴 시 예약된 알림을 모두 지웁니다.
   Future<void> clear() async {
     _loggedIn = false;
+    _testRequested = false;
     _generation++;
     _debounce?.cancel();
     if (!_ready) return;
@@ -162,34 +231,72 @@ class NotificationService {
       var planned = const <PlannedNotification>[];
       if (settings.anyEnabled) {
         final (schedules, todos) = await _fetchUpcoming();
+        final now = DateTime.now();
         planned = planNotifications(
           schedules: schedules,
           todos: todos,
           settings: settings,
-          now: DateTime.now(),
+          now: now,
+          unfired: {
+            for (final n in await fetchScheduled())
+              if (n.at case final at? when !at.isAfter(now)) (at, n.title),
+          },
         );
       }
       if (generation != _generation) return;
 
-      await _plugin.cancelAll();
+      await _cancelForSync();
       for (var i = 0; i < planned.length; i++) {
+        // 거는 도중 로그아웃하면 clear() 가 지운 뒤에 다시 걸지 않도록 멈춥니다.
+        if (generation != _generation) return;
         final n = planned[i];
-        await _plugin.zonedSchedule(
+        await _schedule(
           id: i,
           title: n.title,
           body: n.body,
-          payload: n.date,
-          // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
-          scheduledDate: tz.TZDateTime.from(n.at, tz.UTC),
-          notificationDetails: _details(n.body),
-          // 정확한 알람(SCHEDULE_EXACT_ALARM)은 Android 14+ 에서 사용자 승인이 필요해 쓰지 않습니다.
-          // 절전 중에는 몇 분 늦게 울릴 수 있습니다.
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          date: n.date,
+          at: n.at,
         );
       }
     } catch (e) {
       debugPrint('알림 재계산 실패: $e');
     }
+  }
+
+  /// 재계산 전에 이전 알림을 지웁니다. 디버그 빌드에서 걸어 둔 테스트 알림은 남깁니다.
+  Future<void> _cancelForSync() async {
+    if (!kDebugMode) return _plugin.cancelAll();
+    final ids = {
+      for (final r in await _plugin.pendingNotificationRequests()) r.id,
+      for (final n in await _plugin.getActiveNotifications()) ?n.id,
+    };
+    if (!_testRequested && !ids.contains(_testId)) return _plugin.cancelAll();
+    for (final id in ids) {
+      if (id != _testId) await _plugin.cancel(id: id);
+    }
+  }
+
+  Future<void> _schedule({
+    required int id,
+    required String title,
+    required String body,
+    required String date,
+    required DateTime at,
+  }) {
+    // 예정 시각이 지났지만 아직 울리지 않은 알림은 지난 시각으로 걸 수 없어 곧바로 울리게 합니다.
+    final soon = DateTime.now().add(_overdueDelay);
+    return _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      payload: _payload(date, at),
+      // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
+      scheduledDate: tz.TZDateTime.from(at.isAfter(soon) ? at : soon, tz.UTC),
+      notificationDetails: _details(body),
+      // 정확한 알람(SCHEDULE_EXACT_ALARM)은 Android 14+ 에서 사용자 승인이 필요해 쓰지 않습니다.
+      // 대신 Android 가 늦게 울릴 수 있습니다. 미리 걸수록 허용 폭이 커져 최대 1시간입니다.
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
   }
 
   Future<(List<ScheduleModel>, List<TodoModel>)> _fetchUpcoming() async {
@@ -220,6 +327,11 @@ class NotificationService {
       '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
+
+  static String _formatTime(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:'
+      '${d.minute.toString().padLeft(2, '0')}:'
+      '${d.second.toString().padLeft(2, '0')}';
 
   static NotificationDetails _details(String body) => NotificationDetails(
     android: AndroidNotificationDetails(

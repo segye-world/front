@@ -27,11 +27,15 @@ const dailyWrapUpHour = 22;
 
 /// 일정·할 일 스냅샷으로 앞으로 울릴 알림 목록을 만듭니다.
 /// 데이터가 바뀔 때마다 전체를 다시 계산해 덮어쓰는 방식이라 순수 함수로 둡니다.
+///
+/// [unfired] 는 예정 시각이 지났는데 기기가 아직 울리지 않은 알림의 (예정 시각, 제목)입니다.
+/// 지난 시각의 알림은 빼지만, 여기에 있고 여전히 알릴 내용이 있으면 남깁니다.
 List<PlannedNotification> planNotifications({
   required List<ScheduleModel> schedules,
   required List<TodoModel> todos,
   required NotificationSettings settings,
   required DateTime now,
+  Set<(DateTime, String)> unfired = const {},
 }) {
   final planned = <PlannedNotification>[];
 
@@ -82,7 +86,9 @@ List<PlannedNotification> planNotifications({
     });
   }
 
-  return planned.where((n) => n.at.isAfter(now)).toList()
+  return planned
+      .where((n) => n.at.isAfter(now) || unfired.contains((n.at, n.title)))
+      .toList()
     ..sort((a, b) => a.at.compareTo(b.at));
 }
 
