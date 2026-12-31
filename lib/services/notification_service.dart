@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -39,6 +40,8 @@ class NotificationService {
   // 실제 알림은 0부터 순번을 쓰므로 겹치지 않게 큰 값으로 고정합니다.
   static const _testId = 1000000;
   static const _testDelay = Duration(minutes: 1);
+  // Android 가 정확하지 않은 알람을 늦출 수 있는 최대 시간. 이보다 지났으면 알람이 지워진 것으로 봅니다.
+  static const _maxDelay = Duration(hours: 1);
   static const _overdueDelay = Duration(seconds: 3);
   static const _permissionAskedKey = 'notif_permission_asked';
   static const _channelId = 'todo_reminders';
@@ -56,6 +59,8 @@ class NotificationService {
   Timer? _debounce;
   Future<void>? _running;
   bool _rerun = false;
+  // 마지막 재계산이 정확한 알람으로 걸었는지. 아직 재계산하지 않았으면 null 입니다.
+  bool? _syncedExact;
   // 예약 요청이 기기에 닿기 전에 시작된 재계산도 테스트 알림을 남기게 합니다.
   bool _testRequested = false;
   // 로그아웃 시 올라갑니다. 진행 중이던 동기화가 로그아웃 뒤에 알림을 다시 걸지 못하게 막습니다.
@@ -99,6 +104,22 @@ class NotificationService {
     return await _android?.requestNotificationsPermission() ?? false;
   }
 
+  /// 예정한 시각에 정확히 울리게 예약할 수 있는지. 아니면 Android 가 늦게 울릴 수 있습니다.
+  Future<bool> canScheduleExact() async {
+    if (!_ready) return false;
+    return await _android?.canScheduleExactNotifications() ?? false;
+  }
+
+  /// 정확한 알람을 허용하는 시스템 설정 화면을 엽니다.
+  Future<void> openExactAlarmSettings() async {
+    if (!_ready) return;
+    try {
+      await _android?.requestExactAlarmsPermission();
+    } on PlatformException catch (e) {
+      debugPrint('정확한 알람 설정 열기 실패: $e');
+    }
+  }
+
   Future<void> openSystemSettings() async {
     if (!_ready) return;
     await _android?.openAppNotificationSettings();
@@ -138,6 +159,7 @@ class NotificationService {
       body: '${_formatTime(at)}에 울리도록 예약한 알림이에요',
       date: _formatDate(at),
       at: at,
+      exact: await canScheduleExact(),
     );
     return at;
   }
@@ -190,10 +212,19 @@ class NotificationService {
     await sync();
   }
 
+  /// 앱으로 돌아왔을 때 호출합니다. 정확한 알람 권한이 바뀌었으면 기존 예약을 새 방식으로 다시 겁니다.
+  Future<void> onResume() async {
+    if (!_ready || !_loggedIn) return;
+    final exact = await canScheduleExact();
+    await _running;
+    if (_syncedExact != null && _syncedExact != exact) await sync();
+  }
+
   /// 로그아웃·회원 탈퇴 시 예약된 알림을 모두 지웁니다.
   Future<void> clear() async {
     _loggedIn = false;
     _testRequested = false;
+    _syncedExact = null;
     _generation++;
     _debounce?.cancel();
     if (!_ready) return;
@@ -239,12 +270,15 @@ class NotificationService {
           now: now,
           unfired: {
             for (final n in await fetchScheduled())
-              if (n.at case final at? when !at.isAfter(now)) (at, n.title),
+              if (n.at case final at?
+                  when !at.isAfter(now) && now.difference(at) <= _maxDelay)
+                (at, n.title),
           },
         );
       }
       if (generation != _generation) return;
 
+      final exact = await canScheduleExact();
       await _cancelForSync();
       for (var i = 0; i < planned.length; i++) {
         // 거는 도중 로그아웃하면 clear() 가 지운 뒤에 다시 걸지 않도록 멈춥니다.
@@ -256,8 +290,10 @@ class NotificationService {
           body: n.body,
           date: n.date,
           at: n.at,
+          exact: exact,
         );
       }
+      _syncedExact = exact;
     } catch (e) {
       debugPrint('알림 재계산 실패: $e');
     }
@@ -282,10 +318,11 @@ class NotificationService {
     required String body,
     required String date,
     required DateTime at,
-  }) {
+    required bool exact,
+  }) async {
     // 예정 시각이 지났지만 아직 울리지 않은 알림은 지난 시각으로 걸 수 없어 곧바로 울리게 합니다.
     final soon = DateTime.now().add(_overdueDelay);
-    return _plugin.zonedSchedule(
+    Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
       id: id,
       title: title,
       body: body,
@@ -293,10 +330,20 @@ class NotificationService {
       // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
       scheduledDate: tz.TZDateTime.from(at.isAfter(soon) ? at : soon, tz.UTC),
       notificationDetails: _details(body),
-      // 정확한 알람(SCHEDULE_EXACT_ALARM)은 Android 14+ 에서 사용자 승인이 필요해 쓰지 않습니다.
-      // 대신 Android 가 늦게 울릴 수 있습니다. 미리 걸수록 허용 폭이 커져 최대 1시간입니다.
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: mode,
     );
+
+    if (exact) {
+      try {
+        return await schedule(AndroidScheduleMode.exactAllowWhileIdle);
+      } on PlatformException catch (e) {
+        // 권한을 확인한 뒤 예약하기 전에 꺼진 경우입니다. 알림이 빠지지 않게 아래로 넘어갑니다.
+        if (e.code != 'exact_alarms_not_permitted') rethrow;
+      }
+    }
+    // 정확한 알람(SCHEDULE_EXACT_ALARM)을 허용하지 않은 기기에서는 Android 가 늦게 울릴 수 있습니다.
+    // 미리 걸수록 허용 폭이 커져 최대 1시간입니다.
+    await schedule(AndroidScheduleMode.inexactAllowWhileIdle);
   }
 
   Future<(List<ScheduleModel>, List<TodoModel>)> _fetchUpcoming() async {
