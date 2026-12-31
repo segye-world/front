@@ -106,8 +106,13 @@ class NotificationService {
     );
   }
 
+  // 예약 목록에는 울릴 시각이 없어 payload 에 "열 날짜|예정 시각" 으로 함께 담습니다.
+  // 이전 버전이 걸어 둔 알림은 날짜만 있습니다.
+  static String _payload(String date, DateTime at) =>
+      '$date|${at.toIso8601String()}';
+
   static DateTime? _parseDate(String? payload) =>
-      payload == null ? null : DateTime.tryParse(payload);
+      payload == null ? null : DateTime.tryParse(payload.split('|').first);
 
   /// 로그인 직후 호출합니다. 처음 한 번만 권한을 묻고, 알림을 다시 계산합니다.
   Future<void> onLogin() async {
@@ -177,7 +182,7 @@ class NotificationService {
           id: i,
           title: n.title,
           body: n.body,
-          payload: n.date,
+          payload: _payload(n.date, n.at),
           // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
           scheduledDate: tz.TZDateTime.from(n.at, tz.UTC),
           notificationDetails: _details(n.body),
