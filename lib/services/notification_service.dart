@@ -157,6 +157,7 @@ class NotificationService {
       body: '${_formatTime(at)}에 울리도록 예약한 알림이에요',
       date: _formatDate(at),
       at: at,
+      exact: await canScheduleExact(),
     );
     return at;
   }
@@ -266,6 +267,7 @@ class NotificationService {
       }
       if (generation != _generation) return;
 
+      final exact = await canScheduleExact();
       await _cancelForSync();
       for (var i = 0; i < planned.length; i++) {
         // 거는 도중 로그아웃하면 clear() 가 지운 뒤에 다시 걸지 않도록 멈춥니다.
@@ -277,6 +279,7 @@ class NotificationService {
           body: n.body,
           date: n.date,
           at: n.at,
+          exact: exact,
         );
       }
     } catch (e) {
@@ -303,10 +306,11 @@ class NotificationService {
     required String body,
     required String date,
     required DateTime at,
-  }) {
+    required bool exact,
+  }) async {
     // 예정 시각이 지났지만 아직 울리지 않은 알림은 지난 시각으로 걸 수 없어 곧바로 울리게 합니다.
     final soon = DateTime.now().add(_overdueDelay);
-    return _plugin.zonedSchedule(
+    Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
       id: id,
       title: title,
       body: body,
@@ -314,10 +318,20 @@ class NotificationService {
       // 절대 시각만 넘기면 되므로 기기 시간대 데이터 없이 UTC 로 변환해 넘깁니다.
       scheduledDate: tz.TZDateTime.from(at.isAfter(soon) ? at : soon, tz.UTC),
       notificationDetails: _details(body),
-      // 정확한 알람(SCHEDULE_EXACT_ALARM)은 Android 14+ 에서 사용자 승인이 필요해 쓰지 않습니다.
-      // 대신 Android 가 늦게 울릴 수 있습니다. 미리 걸수록 허용 폭이 커져 최대 1시간입니다.
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: mode,
     );
+
+    if (exact) {
+      try {
+        return await schedule(AndroidScheduleMode.exactAllowWhileIdle);
+      } on PlatformException catch (e) {
+        // 권한을 확인한 뒤 예약하기 전에 꺼진 경우입니다. 알림이 빠지지 않게 아래로 넘어갑니다.
+        if (e.code != 'exact_alarms_not_permitted') rethrow;
+      }
+    }
+    // 정확한 알람(SCHEDULE_EXACT_ALARM)을 허용하지 않은 기기에서는 Android 가 늦게 울릴 수 있습니다.
+    // 미리 걸수록 허용 폭이 커져 최대 1시간입니다.
+    await schedule(AndroidScheduleMode.inexactAllowWhileIdle);
   }
 
   Future<(List<ScheduleModel>, List<TodoModel>)> _fetchUpcoming() async {
