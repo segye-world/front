@@ -37,6 +37,30 @@ void main() {
     expect(device.pending.length, inInclusiveRange(6, 7));
   });
 
+  test('예정 시각이 지났지만 아직 울리지 않은 알림은 재계산해도 곧 울린다', () async {
+    // Android 는 정확하지 않은 알람을 예정보다 늦게 울릴 수 있습니다.
+    final now = DateTime.now();
+    final due = DateTime(now.year, now.month, now.day, now.hour, now.minute - 1);
+    final adapter = _TodoPerDayAdapter(
+      startMinute: now.hour * 60 + now.minute - 1 + 30,
+    );
+    dio.httpClientAdapter = adapter;
+    final title = '30분 뒤 「일정」 시작';
+    final dueText = due.toIso8601String();
+    device.addPending(id: 0, title: title, payload: '2027-01-01|$dueText');
+
+    await service.sync();
+
+    final kept = (await service.fetchScheduled()).first;
+    expect(kept.title, title);
+    expect(kept.at, due);
+    final ringAt = DateTime.parse(
+      device.pending[kept.id]!['scheduledDateTimeISO8601'] as String,
+    );
+    expect(ringAt.isAfter(now), isTrue);
+    expect(ringAt.difference(now), lessThan(const Duration(minutes: 1)));
+  });
+
   test('알림을 거는 도중 로그아웃하면 남은 알림을 더 걸지 않는다', () async {
     final firstScheduled = Completer<void>();
     device.onScheduled = () {
@@ -53,7 +77,12 @@ void main() {
 }
 
 /// 날짜마다 끝내지 못한 할 일을 하나씩 돌려줍니다.
+/// [startMinute] 을 주면 그 시각에 시작하는 일정도 날마다 하나씩 돌려줍니다.
 class _TodoPerDayAdapter implements HttpClientAdapter {
+  _TodoPerDayAdapter({this.startMinute});
+
+  final int? startMinute;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -63,7 +92,22 @@ class _TodoPerDayAdapter implements HttpClientAdapter {
     final date = options.uri.queryParameters['date'];
     final data = [
       if (options.path.contains('/todos'))
-        {'id': 1, 'label': '할 일', 'isDone': false, 'date': date},
+        {
+          'id': 1,
+          'scheduleId': 1,
+          'label': '할 일',
+          'isDone': false,
+          'date': date,
+        },
+      if (options.path.contains('/schedules') && startMinute != null)
+        {
+          'id': 1,
+          'title': '일정',
+          'date': date,
+          'startMinute': startMinute,
+          'endMinute': startMinute! + 60,
+          'colorHex': '#F7A5A5',
+        },
     ];
     return ResponseBody.fromString(
       jsonEncode({'data': data}),
