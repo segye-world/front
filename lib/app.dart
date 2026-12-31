@@ -18,10 +18,14 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final StreamSubscription<void> _sessionSubscription;
+  late final AppLifecycleListener _lifecycleListener;
 
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: NotificationService.instance.onResume,
+    );
     _sessionSubscription = ApiClient.instance.sessionExpired.listen((_) async {
       if (!mounted || await ApiClient.instance.tokenStorage.read() != null) {
         return;
@@ -42,6 +46,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _sessionSubscription.cancel();
     super.dispose();
   }
