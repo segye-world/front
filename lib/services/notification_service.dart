@@ -14,6 +14,21 @@ import 'notification_settings.dart';
 import 'schedule_api.dart';
 import 'todo_api.dart';
 
+/// 기기에 예약되어 아직 울리지 않은 알림.
+class ScheduledNotification {
+  final int id;
+  final String title;
+
+  /// 울릴 예정 시각. 이전 버전이 걸어 둔 알림은 알 수 없어 null 입니다.
+  final DateTime? at;
+
+  const ScheduledNotification({
+    required this.id,
+    required this.title,
+    required this.at,
+  });
+}
+
 /// 기기 로컬 예약 알림. 서버 푸시 없이, 일정·할 일이 바뀔 때마다
 /// 앞으로 [_syncDays]일치 알림을 전부 지우고 다시 겁니다.
 class NotificationService {
@@ -83,6 +98,25 @@ class NotificationService {
     await _android?.openAppNotificationSettings();
   }
 
+  /// 기기에 예약된 알림을 예정 시각 순으로 돌려줍니다. 시각을 모르는 알림은 맨 뒤에 둡니다.
+  Future<List<ScheduledNotification>> fetchScheduled() async {
+    if (!_ready) return const [];
+    final requests = await _plugin.pendingNotificationRequests();
+    return [
+      for (final r in requests)
+        ScheduledNotification(
+          id: r.id,
+          title: r.title ?? '',
+          at: _parseScheduledAt(r.payload),
+        ),
+    ]..sort((a, b) {
+      if (a.at == null || b.at == null) {
+        return (a.at == null ? 1 : 0) - (b.at == null ? 1 : 0);
+      }
+      return a.at!.compareTo(b.at!);
+    });
+  }
+
   /// 로그인 후 처음 열 날짜. 로그인 전에 누른 알림이 있으면 그 날짜, 없으면 null 입니다.
   DateTime? takePendingDate() {
     final date = _pendingDate;
@@ -113,6 +147,11 @@ class NotificationService {
 
   static DateTime? _parseDate(String? payload) =>
       payload == null ? null : DateTime.tryParse(payload.split('|').first);
+
+  static DateTime? _parseScheduledAt(String? payload) {
+    final parts = payload?.split('|') ?? const [];
+    return parts.length < 2 ? null : DateTime.tryParse(parts[1]);
+  }
 
   /// 로그인 직후 호출합니다. 처음 한 번만 권한을 묻고, 알림을 다시 계산합니다.
   Future<void> onLogin() async {
