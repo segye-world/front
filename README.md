@@ -29,3 +29,13 @@ keytool -genkeypair -v -keystore "$HOME\keys\onharu-upload.jks" -storetype PKCS1
 `android/key.properties.example`을 `android/key.properties`로 복사하고 키스토어 경로와 비밀번호를 채웁니다. PKCS12 키스토어는 `storePassword`와 `keyPassword`가 같습니다.
 
 키스토어와 비밀번호는 팀 비밀 저장소에 백업합니다. 저장소·이슈·채팅에는 올리지 않습니다.
+
+### 2. 앱 번들 만들기
+
+`pubspec.yaml`의 `version: x.y.z+N`에서 `N`을 올린 뒤 Git Bash에서 실행합니다. 서버 주소는 `https://`여야 합니다.
+
+```bash
+API_BASE_URL=https://<서버 주소> KAKAO_NATIVE_APP_KEY=<네이티브 앱 키> tool/build_release.sh
+```
+
+결과물은 `build/app/outputs/bundle/release/app-release.aab`입니다.
