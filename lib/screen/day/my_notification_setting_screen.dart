@@ -34,6 +34,7 @@ class _MyNotificationSettingScreenState
   NotificationSettings? _draft;
   bool _permitted = true;
   bool _saving = false;
+  List<ScheduledNotification> _scheduled = const [];
 
   bool get _showDebugTools => kDebugMode && widget.showDebugTools;
 
@@ -53,7 +54,9 @@ class _MyNotificationSettingScreenState
   // 시스템 설정에서 권한을 켜고 돌아오면 안내 배너를 갱신합니다.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshPermission();
+    if (state != AppLifecycleState.resumed) return;
+    _refreshPermission();
+    _refreshScheduled();
   }
 
   Future<void> _load() async {
@@ -65,6 +68,13 @@ class _MyNotificationSettingScreenState
       _draft = settings;
       _permitted = permitted;
     });
+    await _refreshScheduled();
+  }
+
+  Future<void> _refreshScheduled() async {
+    if (!_showDebugTools) return;
+    final scheduled = await _service.fetchScheduled();
+    if (mounted) setState(() => _scheduled = scheduled);
   }
 
   Future<void> _refreshPermission() async {
@@ -108,6 +118,7 @@ class _MyNotificationSettingScreenState
       context,
       at == null ? '테스트 알림을 예약하지 못했어요.' : '1분 뒤 테스트 알림이 울려요.',
     );
+    await _refreshScheduled();
   }
 
   Future<void> _save() async {
@@ -121,6 +132,7 @@ class _MyNotificationSettingScreenState
       _saving = false;
     });
     showAppSnackBar(context, '알림 설정을 저장했어요.');
+    await _refreshScheduled();
   }
 
   @override
@@ -203,9 +215,74 @@ class _MyNotificationSettingScreenState
           const Text('알림 확인 (디버그 전용)', style: AppTextStyles.subtitle),
           const SizedBox(height: 8),
           AppPrimaryButton(label: '1분 뒤 테스트 알림', onPressed: _scheduleTest),
+          const SizedBox(height: 16),
+          _ScheduledList(items: _scheduled, onRefresh: _refreshScheduled),
         ],
       ],
     );
+  }
+}
+
+class _ScheduledList extends StatelessWidget {
+  final List<ScheduledNotification> items;
+  final VoidCallback onRefresh;
+
+  const _ScheduledList({required this.items, required this.onRefresh});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '예약된 알림 ${items.length}개',
+                style: AppTextStyles.subtitle,
+              ),
+            ),
+            IconButton(
+              tooltip: '새로고침',
+              icon: const Icon(
+                Icons.refresh,
+                size: 20,
+                color: AppColors.primary,
+              ),
+              onPressed: onRefresh,
+            ),
+          ],
+        ),
+        if (items.isEmpty)
+          const Text('예약된 알림이 없어요.', style: AppTextStyles.caption),
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 104,
+                  child: Text(
+                    _formatAt(item.at),
+                    style: AppTextStyles.caption,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(item.title, style: AppTextStyles.body)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 예: `1/2 13:30:00`
+  static String _formatAt(DateTime? at) {
+    if (at == null) return '시각 모름';
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${at.month}/${at.day} '
+        '${two(at.hour)}:${two(at.minute)}:${two(at.second)}';
   }
 }
 
