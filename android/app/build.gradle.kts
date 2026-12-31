@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -19,6 +20,12 @@ val dartDefines: Map<String, String> =
         }
         ?.toMap()
         ?: emptyMap()
+
+// 업로드 키 정보. 저장소에 올리지 않으며, android/key.properties.example 을 복사해서 만든다.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.reader(Charsets.UTF_8).use { load(it) }
+}
 
 android {
     namespace = "com.onharu.app"
