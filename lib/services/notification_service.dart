@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -99,6 +100,22 @@ class NotificationService {
   Future<bool> requestPermission() async {
     if (!_ready) return false;
     return await _android?.requestNotificationsPermission() ?? false;
+  }
+
+  /// 예정한 시각에 정확히 울리게 예약할 수 있는지. 아니면 Android 가 늦게 울릴 수 있습니다.
+  Future<bool> canScheduleExact() async {
+    if (!_ready) return false;
+    return await _android?.canScheduleExactNotifications() ?? false;
+  }
+
+  /// 정확한 알람을 허용하는 시스템 설정 화면을 엽니다.
+  Future<void> openExactAlarmSettings() async {
+    if (!_ready) return;
+    try {
+      await _android?.requestExactAlarmsPermission();
+    } on PlatformException catch (e) {
+      debugPrint('정확한 알람 설정 열기 실패: $e');
+    }
   }
 
   Future<void> openSystemSettings() async {
