@@ -59,6 +59,8 @@ class NotificationService {
   Timer? _debounce;
   Future<void>? _running;
   bool _rerun = false;
+  // 마지막 재계산이 정확한 알람으로 걸었는지. 아직 재계산하지 않았으면 null 입니다.
+  bool? _syncedExact;
   // 예약 요청이 기기에 닿기 전에 시작된 재계산도 테스트 알림을 남기게 합니다.
   bool _testRequested = false;
   // 로그아웃 시 올라갑니다. 진행 중이던 동기화가 로그아웃 뒤에 알림을 다시 걸지 못하게 막습니다.
@@ -210,10 +212,19 @@ class NotificationService {
     await sync();
   }
 
+  /// 앱으로 돌아왔을 때 호출합니다. 정확한 알람 권한이 바뀌었으면 기존 예약을 새 방식으로 다시 겁니다.
+  Future<void> onResume() async {
+    if (!_ready || !_loggedIn) return;
+    final exact = await canScheduleExact();
+    await _running;
+    if (_syncedExact != null && _syncedExact != exact) await sync();
+  }
+
   /// 로그아웃·회원 탈퇴 시 예약된 알림을 모두 지웁니다.
   Future<void> clear() async {
     _loggedIn = false;
     _testRequested = false;
+    _syncedExact = null;
     _generation++;
     _debounce?.cancel();
     if (!_ready) return;
@@ -282,6 +293,7 @@ class NotificationService {
           exact: exact,
         );
       }
+      _syncedExact = exact;
     } catch (e) {
       debugPrint('알림 재계산 실패: $e');
     }
