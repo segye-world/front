@@ -39,6 +39,8 @@ class NotificationService {
   // 실제 알림은 0부터 순번을 쓰므로 겹치지 않게 큰 값으로 고정합니다.
   static const _testId = 1000000;
   static const _testDelay = Duration(minutes: 1);
+  // Android 가 정확하지 않은 알람을 늦출 수 있는 최대 시간. 이보다 지났으면 알람이 지워진 것으로 봅니다.
+  static const _maxDelay = Duration(hours: 1);
   static const _overdueDelay = Duration(seconds: 3);
   static const _permissionAskedKey = 'notif_permission_asked';
   static const _channelId = 'todo_reminders';
@@ -239,7 +241,9 @@ class NotificationService {
           now: now,
           unfired: {
             for (final n in await fetchScheduled())
-              if (n.at case final at? when !at.isAfter(now)) (at, n.title),
+              if (n.at case final at?
+                  when !at.isAfter(now) && now.difference(at) <= _maxDelay)
+                (at, n.title),
           },
         );
       }
