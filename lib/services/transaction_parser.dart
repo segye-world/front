@@ -120,6 +120,12 @@ class TransactionParser {
       a.amount == b.amount &&
       a.time.difference(b.time).abs() <= const Duration(minutes: 3);
 
+  /// 카드 승인과 계좌 출금처럼 한 거래를 두 앱이 알린 것으로 보이는지 확인합니다. 확정하지 않습니다.
+  static bool looksLikeSameTransaction(ParsedTransaction a, ParsedTransaction b) =>
+      a.direction == b.direction &&
+      a.amount == b.amount &&
+      a.time.difference(b.time).abs() <= const Duration(minutes: 3);
+
   static DateTime _timeOf(String text, DateTime receivedAt) {
     final match = _dateTime.firstMatch(text);
     if (match == null) return receivedAt;
