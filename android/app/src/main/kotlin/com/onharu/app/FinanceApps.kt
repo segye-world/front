@@ -51,6 +51,13 @@ object FinanceApps {
             "nh.smart.nhallonepay" to "NH pay",
             "kvp.jjy.MispAndroid320" to "페이북(BC카드)",
         ),
+        "간편결제" to linkedMapOf(
+            "viva.republica.toss" to "토스",
+            "com.kakaopay.app" to "카카오페이",
+            "com.naverfin.payapp" to "네이버페이",
+            "com.nhnent.payapp" to "PAYCO",
+            "com.epost.psf.ss" to "우체국페이",
+        ),
     )
 
     private val names = groups.values.flatMap { it.entries }.associate { it.key to it.value }
