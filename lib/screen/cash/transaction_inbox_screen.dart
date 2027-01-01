@@ -68,6 +68,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
   Future<void> _collectAndLoad() async {
     await BankNotificationService.collect();
     await _loadItems();
+    await BankNotificationService.dismissAlert();
   }
 
   Future<void> _loadStatus() async {
