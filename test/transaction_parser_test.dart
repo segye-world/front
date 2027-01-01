@@ -65,4 +65,14 @@ void main() {
           TransactionDirection.income, 40000, DateTime(2026, 10, 4, 18, 30));
     });
   });
+
+  group('거래가 아닌 알림', () {
+    test('계좌 확인용 1원 입금은 버린다', () {
+      expect(
+          parse('우리WON뱅킹 입출금알림',
+                  '[입금] 신한 123 1원 1002-***-***456계좌\n잔액 980,000원 10/04 18:30')
+              .status,
+          TransactionParseStatus.ignored);
+    });
+  });
 }
