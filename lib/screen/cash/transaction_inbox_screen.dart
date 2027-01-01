@@ -5,6 +5,7 @@ import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
 import '../../services/bank_notification_service.dart';
 import '../../services/category_api.dart';
+import '../../services/notification_service.dart';
 import '../../services/pending_transaction_store.dart';
 import '../../services/transaction_parser.dart';
 import '../../theme/app_colors.dart';
@@ -43,12 +44,14 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NotificationService.instance.isInboxOpen = true;
     _refresh();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    NotificationService.instance.isInboxOpen = false;
     super.dispose();
   }
 
