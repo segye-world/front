@@ -92,6 +92,9 @@ class TransactionParser {
     final direction = directions.single == '입금'
         ? TransactionDirection.income
         : TransactionDirection.expense;
+    if (direction == TransactionDirection.income && amount == 1) {
+      return const TransactionParseResult.ignored(); // 계좌 확인용 1원 입금
+    }
 
     return TransactionParseResult.parsed(ParsedTransaction(
       direction: direction,
