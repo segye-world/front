@@ -169,4 +169,21 @@ void main() {
     expect(find.text('확인할 거래 1건'), findsOneWidget);
     expect(await PendingTransactionStore.load(), [_income]);
   });
+
+  testWidgets('이미 등록된 거래 같으면 한 번 더 묻는다', (tester) async {
+    server.records = [_record];
+    await PendingTransactionStore.add(_expense);
+    await pump(tester, const TransactionInboxScreen());
+
+    await tapText(tester, '확인하기');
+    await tapText(tester, '확인하고 등록하기');
+    expect(find.text('이미 등록된 거래 같아요'), findsOneWidget);
+    await tapText(tester, '취소');
+    expect(server.saved, isEmpty);
+
+    await tapText(tester, '확인하기');
+    await tapText(tester, '확인하고 등록하기');
+    await tapText(tester, '등록');
+    expect(server.saved, hasLength(1));
+  });
 }
