@@ -113,4 +113,13 @@ void main() {
       expect(parse('입금', '5,000원 13/45 20:27').transaction!.time, receivedAt);
     });
   });
+
+  test('같은 시각, 같은 금액의 출금과 입금은 내 계좌 이체로 의심한다', () {
+    final out = parse('입출금내역 안내', '08/29 03:55\n출금 60,000원').transaction!;
+    final into = parse('NH뱅킹', '농협 입금60,000원\n08/29 03:55').transaction!;
+    final other = parse('NH뱅킹', '농협 입금50,000원\n08/29 03:55').transaction!;
+    expect(TransactionParser.looksLikeOwnTransfer(out, into), isTrue);
+    expect(TransactionParser.looksLikeOwnTransfer(out, other), isFalse);
+    expect(TransactionParser.looksLikeOwnTransfer(out, out), isFalse);
+  });
 }
