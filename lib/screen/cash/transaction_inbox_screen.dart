@@ -6,6 +6,9 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/common/app_dialog.dart';
+import '../../widgets/common/app_primary_button.dart';
+import '../../widgets/common/app_snackbar.dart';
 import '../../widgets/template/app_top_bar.dart';
 import '../../widgets/template/bottom_nav_layout.dart';
 
@@ -34,6 +37,34 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
     if (mounted) setState(() => _items = items);
   }
 
+  Future<void> _paste() async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => const _PasteDialog(),
+    );
+    if (text == null || !mounted) return;
+
+    final result = TransactionParser.parse(
+      title: '',
+      body: text,
+      receivedAt: DateTime.now(),
+    );
+    switch (result.status) {
+      case TransactionParseStatus.parsed:
+        final added = await PendingTransactionStore.add(result.transaction!);
+        await _loadItems();
+        if (!mounted) return;
+        showAppSnackBar(
+          context,
+          added ? '확인할 거래에 추가했습니다.' : '이미 확인할 거래에 있습니다.',
+        );
+      case TransactionParseStatus.ignored:
+        showAppSnackBar(context, '거래 내역이 아닌 문자입니다.');
+      case TransactionParseStatus.unrecognized:
+        showAppSnackBar(context, '거래 내용을 읽지 못했습니다.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
@@ -50,6 +81,11 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
                 children: [
                   const _Notice(),
                   const SizedBox(height: 14),
+                  AppPrimaryButton(
+                    label: '문자 붙여넣기',
+                    onPressed: _paste,
+                  ),
+                  const SizedBox(height: 24),
                   Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
                   const SizedBox(height: 10),
                   if (items.isEmpty) const _EmptyItems(),
@@ -157,6 +193,50 @@ class _PendingCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PasteDialog extends StatefulWidget {
+  const _PasteDialog();
+
+  @override
+  State<_PasteDialog> createState() => _PasteDialogState();
+}
+
+class _PasteDialogState extends State<_PasteDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppDialog(
+      title: '문자 붙여넣기',
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 4,
+        maxLines: 6,
+        decoration: InputDecoration(
+          hintText: '입출금 문자 한 건을 붙여넣으세요',
+          filled: true,
+          fillColor: AppColors.inputFill,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadius.button),
+            borderSide: const BorderSide(color: AppColors.inputBorder),
+          ),
+        ),
+      ),
+      confirmLabel: '읽기',
+      onConfirm: () {
+        final text = _controller.text.trim();
+        if (text.isNotEmpty) Navigator.pop(context, text);
+      },
     );
   }
 }
