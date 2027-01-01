@@ -84,6 +84,35 @@ void main() {
     expect(await pendingKeys(), ['a']);
   });
 
+  test('로그아웃하면 모은 거래를 지우고 수집을 끈다', () async {
+    channel
+      ..enabled = true
+      ..items = [_collected('a')];
+    await TokenStorage(useSecureStorage: false).clearAll();
+
+    expect(channel.enabled, isFalse);
+    expect(channel.items, isEmpty);
+  });
+
+  test('가져오는 도중에 로그아웃해도 대기 목록에 남지 않는다', () async {
+    channel.items = [_collected('a')];
+    await Future.wait([
+      BankNotificationService.collect(),
+      TokenStorage(useSecureStorage: false).clearAll(),
+    ]);
+
+    expect(await pendingKeys(), isEmpty);
+  });
+
+  test('수집을 끄지 못해도 로그아웃은 끝난다', () async {
+    SharedPreferences.setMockInitialValues({'auth_token': 'member-token'});
+    channel.failing.add('clear');
+    final storage = TokenStorage(useSecureStorage: false);
+    await storage.clearAll();
+
+    expect(await storage.read(), isNull);
+  });
+
   test('지원하지 않는 기기에서는 기기 기능을 부르지 않는다', () async {
     BankNotificationService.debugSupported = false;
     await BankNotificationService.collect();
