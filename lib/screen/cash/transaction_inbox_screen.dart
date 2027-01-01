@@ -11,6 +11,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/bank_notification_card.dart';
+import '../../widgets/cash/bank_notification_consent_dialog.dart';
 import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_primary_button.dart';
@@ -34,6 +36,9 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
   List<PendingTransaction>? _items;
   bool _isBusy = false;
 
+  /// 은행 알림 자동 수집 상태. 지원하지 않거나 확인하지 못했으면 null 이고 카드를 숨깁니다.
+  BankNotificationStatus? _collecting;
+
   @override
   void initState() {
     super.initState();
@@ -54,8 +59,47 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
 
   /// 그동안 은행 알림에서 모인 거래를 가져와 목록을 다시 보여 줍니다.
   Future<void> _refresh() async {
+    await Future.wait([_loadStatus(), _collectAndLoad()]);
+  }
+
+  Future<void> _collectAndLoad() async {
     await BankNotificationService.collect();
     await _loadItems();
+  }
+
+  Future<void> _loadStatus() async {
+    if (!BankNotificationService.isSupported) return;
+    try {
+      final status = await BankNotificationService.fetchStatus();
+      if (mounted) setState(() => _collecting = status);
+    } catch (_) {
+      // 상태를 몰라도 붙여넣기와 대기 목록은 그대로 쓸 수 있습니다.
+    }
+  }
+
+  Future<void> _toggleCollecting(bool enabled) async {
+    if (enabled && !await showBankNotificationConsent(context)) return;
+    await _runCollectingAction(() async {
+      await BankNotificationService.setEnabled(enabled);
+      await _loadStatus();
+      if (enabled && _collecting?.accessGranted == false) {
+        await BankNotificationService.openSettings();
+      }
+    });
+  }
+
+  Future<void> _runCollectingAction(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e, stackTrace) {
+      if (!mounted) return;
+      showErrorSnackBar(
+        context,
+        e,
+        fallback: '은행 알림 자동 수집을 설정하지 못했습니다.',
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<void> _loadItems() async {
@@ -183,6 +227,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
   @override
   Widget build(BuildContext context) {
     final items = _items;
+    final collecting = _collecting;
     return Scaffold(
       // 하단 바가 본문 위에 떠 있도록 본문을 바 뒤까지 늘립니다.
       extendBody: true,
@@ -199,6 +244,15 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
                   children: [
                     const _Notice(),
                     const SizedBox(height: 14),
+                    if (collecting != null) ...[
+                      BankNotificationCard(
+                        status: collecting,
+                        onChanged: _toggleCollecting,
+                        onOpenSettings: () => _runCollectingAction(
+                            BankNotificationService.openSettings),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     AppPrimaryButton(
                       label: '문자 붙여넣기',
                       onPressed: _isBusy ? null : _paste,
