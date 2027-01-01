@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:segye_world/api/api_client.dart';
+import 'package:segye_world/api/token_storage.dart';
 import 'package:segye_world/routes/app_router.dart';
 import 'package:segye_world/screen/cash/cash_detail__screen.dart';
 import 'package:segye_world/screen/cash/transaction_inbox_screen.dart';
@@ -225,5 +226,11 @@ void main() {
     await pump(tester, const CashDetailScreen());
     await tapText(tester, '문자·알림 등록 · 확인할 거래 1건');
     expect(find.byType(TransactionInboxScreen), findsOneWidget);
+  });
+
+  test('로그아웃하면 대기 목록도 지운다', () async {
+    await PendingTransactionStore.add(_expense);
+    await TokenStorage(useSecureStorage: false).clearAll();
+    expect(await PendingTransactionStore.load(), isEmpty);
   });
 }
