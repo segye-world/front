@@ -67,12 +67,16 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
       case TransactionParseStatus.ignored:
         showAppSnackBar(context, '거래 내역이 아닌 문자입니다.');
       case TransactionParseStatus.unrecognized:
-        showAppSnackBar(context, '거래 내용을 읽지 못했습니다.');
+        showAppSnackBar(
+          context,
+          '거래 내용을 읽지 못했습니다.',
+          action: SnackBarAction(label: '직접 입력', onPressed: () => _register(null)),
+        );
     }
   }
 
-  /// 입력 팝업에서 확인을 마친 내용만 저장합니다.
-  Future<void> _register(ParsedTransaction item) async {
+  /// 입력 팝업에서 확인을 마친 내용만 저장합니다. [item] 이 null 이면 빈 팝업으로 직접 입력합니다.
+  Future<void> _register(ParsedTransaction? item) async {
     if (_isBusy || !mounted) return;
     setState(() => _isBusy = true);
     try {
@@ -96,7 +100,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
         transactionTime: input.transactionTime,
         memo: input.memo,
       );
-      await PendingTransactionStore.remove(item);
+      if (item != null) await PendingTransactionStore.remove(item);
       await _loadItems();
       if (!mounted) return;
       showAppSnackBar(context, input.isExpense ? '지출을 등록했습니다.' : '수입을 등록했습니다.');
