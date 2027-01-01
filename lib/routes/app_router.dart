@@ -5,6 +5,7 @@ import '../screen/auth/review_login_screen.dart';
 import '../screen/auth/session_screen.dart';
 import '../screen/cash/cash_detail__screen.dart';
 import '../screen/cash/cash_records_screen.dart';
+import '../screen/cash/transaction_inbox_screen.dart';
 import '../screen/day/day_detail__screen.dart';
 import '../screen/day/my_expense_category_screen.dart';
 import '../screen/day/my_faq_screen.dart';
@@ -56,6 +57,11 @@ class AppRouter {
           builder: (_) => CashRecordsScreen(
             initialMonth: month is DateTime ? month : null,
           ),
+          settings: settings,
+        );
+      case Routes.transactionInbox:
+        return MaterialPageRoute(
+          builder: (_) => const TransactionInboxScreen(),
           settings: settings,
         );
       case Routes.mypage:

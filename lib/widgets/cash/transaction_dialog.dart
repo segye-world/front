@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/account_record_model.dart';
 import '../../models/schedule_model.dart';
 import '../../services/schedule_api.dart';
+import '../../services/transaction_parser.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
@@ -38,12 +39,14 @@ class TransactionInput {
 ///
 /// [record] 를 넘기면 그 내역을 채워 수정 팝업으로 띄웁니다.
 /// [initialDate] 는 새로 추가할 때 처음 골라 둘 날짜이고, 없으면 오늘입니다.
+/// [detected] 를 넘기면 문자·알림에서 읽은 금액·시각·수입/지출을 채워 추가 팝업으로 띄웁니다.
 Future<TransactionInput?> showTransactionDialog(
   BuildContext context, {
   required List<CategoryModel> categories,
   required VoidCallback onManageCategories,
   AccountRecordModel? record,
   DateTime? initialDate,
+  ParsedTransaction? detected,
 }) async {
   final expenseCategories =
       categories.where((category) => category.type == 'EXPENSE').toList();
@@ -68,6 +71,7 @@ Future<TransactionInput?> showTransactionDialog(
       onManageCategories: onManageCategories,
       record: record,
       initialDate: initialDate,
+      detected: detected,
     ),
   );
 }
@@ -81,6 +85,8 @@ class TransactionDialog extends StatefulWidget {
   // 수정할 내역. 새로 추가할 때는 null 입니다.
   final AccountRecordModel? record;
   final DateTime? initialDate;
+  // 문자·알림에서 읽은 거래. 직접 추가하거나 수정할 때는 null 입니다.
+  final ParsedTransaction? detected;
 
   const TransactionDialog({
     super.key,
@@ -89,6 +95,7 @@ class TransactionDialog extends StatefulWidget {
     required this.onManageCategories,
     this.record,
     this.initialDate,
+    this.detected,
   });
 
   @override
@@ -121,8 +128,17 @@ class _TransactionDialogState extends State<TransactionDialog> {
     super.initState();
     final record = widget.record;
     if (record == null) {
-      _selectedDate = widget.initialDate ?? DateTime.now();
-      _isExpense = widget.expenseCategories.isNotEmpty;
+      final detected = widget.detected;
+      _selectedDate = detected?.time ?? widget.initialDate ?? DateTime.now();
+      if (detected == null) {
+        _isExpense = widget.expenseCategories.isNotEmpty;
+      } else {
+        _isExpense = detected.direction == TransactionDirection.expense;
+        _selectedTime = TimeOfDay.fromDateTime(detected.time);
+        // 실제 거래 시각이므로 일정을 골라도 그대로 둡니다.
+        _isTimePicked = true;
+        _amountCtrl.text = detected.amount.toString();
+      }
       _selectedCategory = _activeCategories.firstOrNull;
       _selectedSourceCategory = widget.incomeCategories.firstOrNull;
     } else {
@@ -382,7 +398,11 @@ class _TransactionDialogState extends State<TransactionDialog> {
               const SizedBox(height: 22),
               AppPrimaryButton(
                 backgroundColor: activeColor,
-                label: widget.record == null ? '기록 저장하기' : '수정 저장하기',
+                label: widget.record != null
+                    ? '수정 저장하기'
+                    : widget.detected != null
+                        ? '확인하고 등록하기'
+                        : '기록 저장하기',
                 onPressed: selectedCategory == null
                     ? null
                     : () {

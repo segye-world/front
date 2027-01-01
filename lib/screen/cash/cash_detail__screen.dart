@@ -8,6 +8,7 @@ import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
 import '../../services/budget_api.dart';
 import '../../services/category_api.dart';
+import '../../services/pending_transaction_store.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
@@ -47,12 +48,21 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   List<CategoryModel>? _categories;
   BudgetModel? _budget;
 
+  /// 문자·알림에서 읽었지만 아직 확인하지 않은 거래 수.
+  int _pendingCount = 0;
+
   @override
   void initState() {
     super.initState();
     final now = DateTime.now();
     _visibleMonth = DateTime(now.year, now.month);
     _loadData();
+    _loadPendingCount();
+  }
+
+  Future<void> _loadPendingCount() async {
+    final pending = await PendingTransactionStore.load();
+    if (mounted) setState(() => _pendingCount = pending.length);
   }
 
   /// 제목에 쓰는 달 이름. 이번 달이면 '이번 달', 아니면 `11월` 처럼 적습니다.
@@ -171,6 +181,15 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 10),
+                        _TopActionButton(
+                          label: _pendingCount == 0
+                              ? '문자·알림 등록'
+                              : '문자·알림 등록 · 확인할 거래 $_pendingCount건',
+                          backgroundColor: AppColors.primaryTint,
+                          textColor: _lineColor,
+                          onTap: _openTransactionInbox,
+                        ),
                         const SizedBox(height: 18),
                         Row(
                           children: [
@@ -234,6 +253,12 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         .then((_) {
       if (mounted) _loadData();
     });
+  }
+
+  Future<void> _openTransactionInbox() async {
+    await Navigator.of(context).pushNamed(Routes.transactionInbox);
+    if (!mounted) return;
+    await Future.wait([_loadData(), _loadPendingCount()]);
   }
 
   Future<void> _showEditBudgetDialog() async {
