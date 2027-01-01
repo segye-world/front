@@ -53,6 +53,7 @@ class TransactionParseResult {
 class TransactionParser {
   static const _number = r'(\d{1,3}(?:,\d{3})+|\d+)';
 
+  static final _notTransaction = RegExp(r'인증번호|\(광고\)|예정');
   static final _balance = RegExp(r'잔액\s*[\d,]*\s*원?');
 
   // "입출금 알림" 같은 제목의 "출금"은 거래 방향이 아닙니다.
@@ -75,6 +76,9 @@ class TransactionParser {
     required DateTime receivedAt,
   }) {
     final text = '$title\n$body'.replaceAll(_balance, ' ');
+    if (_notTransaction.hasMatch(text)) {
+      return const TransactionParseResult.ignored();
+    }
 
     final directions = _direction.allMatches(text).map((m) => m[0]).toSet();
     final amountMatch = _amountAfterDirection.firstMatch(text) ??
