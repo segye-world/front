@@ -260,7 +260,11 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
                     const SizedBox(height: 24),
                     Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
                     const SizedBox(height: 10),
-                    if (items.isEmpty) const _EmptyItems(),
+                    if (items.isEmpty) _EmptyItems(
+                        isCollecting: collecting != null &&
+                            collecting.enabled &&
+                            collecting.accessGranted,
+                      ),
                     for (final item in items) ...[
                       _PendingCard(
                         item: item.transaction,
@@ -300,7 +304,7 @@ class _Notice extends StatelessWidget {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              '확인하고 등록한 거래만 가계부에 저장됩니다.\n문자 원문은 저장하지 않습니다.',
+              '확인하고 등록한 거래만 가계부에 저장됩니다.\n문자와 알림 원문은 저장하지 않습니다.',
               style: AppTextStyles.caption,
             ),
           ),
@@ -311,14 +315,19 @@ class _Notice extends StatelessWidget {
 }
 
 class _EmptyItems extends StatelessWidget {
-  const _EmptyItems();
+  /// 은행 알림을 자동으로 모으는 중인지.
+  final bool isCollecting;
+
+  const _EmptyItems({required this.isCollecting});
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 40),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
       child: Text(
-        '확인할 거래가 없습니다.\n은행에서 받은 입출금 문자를 붙여넣어 보세요.',
+        isCollecting
+            ? '확인할 거래가 없습니다.\n은행 앱에서 입출금 알림이 오면 여기에 모입니다.'
+            : '확인할 거래가 없습니다.\n은행에서 받은 입출금 문자를 붙여넣어 보세요.',
         textAlign: TextAlign.center,
         style: AppTextStyles.caption,
       ),
