@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../models/schedule_model.dart';
 import '../models/todo_model.dart';
 import '../routes/routes.dart';
+import 'bank_notification_service.dart';
 import 'notification_planner.dart';
 import 'notification_settings.dart';
 import 'schedule_api.dart';
@@ -52,6 +53,9 @@ class NotificationService {
 
   /// 알림을 눌렀을 때 화면을 옮기기 위해 MaterialApp 에 연결합니다.
   final navigatorKey = GlobalKey<NavigatorState>();
+
+  /// 확인할 거래 화면이 열려 있는지. 팝업 알림을 눌러도 같은 화면을 또 쌓지 않게 합니다.
+  bool isInboxOpen = false;
   bool _ready = false;
   bool _loggedIn = false;
   // 로그인 전(앱이 꺼진 상태 포함)에 누른 알림의 날짜. 로그인 직후 이 날짜로 엽니다.
@@ -61,8 +65,6 @@ class NotificationService {
   bool _rerun = false;
   // 마지막 재계산이 정확한 알람으로 걸었는지. 아직 재계산하지 않았으면 null 입니다.
   bool? _syncedExact;
-  // 예약 요청이 기기에 닿기 전에 시작된 재계산도 테스트 알림을 남기게 합니다.
-  bool _testRequested = false;
   // 로그아웃 시 올라갑니다. 진행 중이던 동기화가 로그아웃 뒤에 알림을 다시 걸지 못하게 막습니다.
   int _generation = 0;
 
@@ -151,7 +153,6 @@ class NotificationService {
     if (!kDebugMode || !_ready) return null;
     // 돌고 있는 재계산은 이미 전체 삭제를 정했을 수 있어 끝난 뒤에 겁니다.
     await _running;
-    _testRequested = true;
     final at = DateTime.now().add(_testDelay);
     await _schedule(
       id: _testId,
@@ -200,9 +201,37 @@ class NotificationService {
     return parts.length < 2 ? null : DateTime.tryParse(parts[1]);
   }
 
+  /// 모인 내역을 알리는 팝업 알림을 눌러 들어왔으면 확인할 거래 화면을 엽니다.
+  Future<void> _openInboxIfRequested() async {
+    try {
+      if (!await BankNotificationService.takeOpenRequest()) return;
+    } on PlatformException catch (e) {
+      debugPrint('누른 알림 확인 실패: ${e.code}');
+      return;
+    }
+    final navigator = navigatorKey.currentState;
+    if (!_loggedIn || navigator == null) return;
+    if (isInboxOpen) {
+      Route<dynamic>? top;
+      navigator.popUntil((route) {
+        top = route;
+        return true;
+      });
+      // 목록은 앱으로 돌아올 때 새로고침됩니다. 등록하려고 입력하던 팝업은 닫지 않습니다.
+      if (top is PageRoute) {
+        navigator.popUntil(ModalRoute.withName(Routes.transactionInbox));
+      }
+      return;
+    }
+    // 뒤로 가면 가계부가 나오게 쌓습니다.
+    unawaited(navigator.pushNamedAndRemoveUntil(Routes.cashDetail, (_) => false));
+    unawaited(navigator.pushNamed(Routes.transactionInbox));
+  }
+
   /// 로그인 직후 호출합니다. 처음 한 번만 권한을 묻고, 알림을 다시 계산합니다.
   Future<void> onLogin() async {
     _loggedIn = true;
+    unawaited(_openInboxIfRequested());
     if (!_ready) return;
     final prefs = await SharedPreferences.getInstance();
     if (!(prefs.getBool(_permissionAskedKey) ?? false)) {
@@ -214,7 +243,9 @@ class NotificationService {
 
   /// 앱으로 돌아왔을 때 호출합니다. 정확한 알람 권한이 바뀌었으면 기존 예약을 새 방식으로 다시 겁니다.
   Future<void> onResume() async {
-    if (!_ready || !_loggedIn) return;
+    if (!_loggedIn) return;
+    unawaited(_openInboxIfRequested());
+    if (!_ready) return;
     final exact = await canScheduleExact();
     await _running;
     if (_syncedExact != null && _syncedExact != exact) await sync();
@@ -223,7 +254,6 @@ class NotificationService {
   /// 로그아웃·회원 탈퇴 시 예약된 알림을 모두 지웁니다.
   Future<void> clear() async {
     _loggedIn = false;
-    _testRequested = false;
     _syncedExact = null;
     _generation++;
     _debounce?.cancel();
@@ -299,14 +329,14 @@ class NotificationService {
     }
   }
 
-  /// 재계산 전에 이전 알림을 지웁니다. 디버그 빌드에서 걸어 둔 테스트 알림은 남깁니다.
+  /// 재계산 전에 이전 할 일 알림을 지웁니다. 테스트 알림과 모인 내역을 알리는 팝업 알림은 남깁니다.
   Future<void> _cancelForSync() async {
-    if (!kDebugMode) return _plugin.cancelAll();
     final ids = {
       for (final r in await _plugin.pendingNotificationRequests()) r.id,
-      for (final n in await _plugin.getActiveNotifications()) ?n.id,
+      // 팝업 알림은 안드로이드 쪽에서 tag 를 붙여 띄웁니다.
+      for (final n in await _plugin.getActiveNotifications())
+        if (n.tag == null) ?n.id,
     };
-    if (!_testRequested && !ids.contains(_testId)) return _plugin.cancelAll();
     for (final id in ids) {
       if (id != _testId) await _plugin.cancel(id: id);
     }

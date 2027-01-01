@@ -87,13 +87,17 @@ void main() {
     });
   });
 
-  test('테스트 알림이 없으면 재계산은 전부 지운다', () async {
-    device.addPending(id: 0, title: '이전 알림');
+  test('재계산은 이전 할 일 알림만 지우고, 모인 내역을 알리는 알림은 남긴다', () async {
+    device
+      ..addPending(id: 0, title: '이전 알림')
+      ..active.add(1)
+      ..tagged.add(2000000);
 
     await service.sync();
 
-    expect(device.calls, contains('cancelAll'));
     expect(device.pending, isEmpty);
+    expect(device.active, isEmpty);
+    expect(device.tagged, {2000000});
   });
 
   test('예약 목록은 예정 시각 순이고, 시각을 모르는 이전 버전 알림은 뒤에 둔다', () async {

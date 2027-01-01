@@ -5,6 +5,7 @@ import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
 import '../../services/bank_notification_service.dart';
 import '../../services/category_api.dart';
+import '../../services/notification_service.dart';
 import '../../services/pending_transaction_store.dart';
 import '../../services/transaction_parser.dart';
 import '../../theme/app_colors.dart';
@@ -43,12 +44,14 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NotificationService.instance.isInboxOpen = true;
     _refresh();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    NotificationService.instance.isInboxOpen = false;
     super.dispose();
   }
 
@@ -65,6 +68,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
   Future<void> _collectAndLoad() async {
     await BankNotificationService.collect();
     await _loadItems();
+    await BankNotificationService.dismissAlert();
   }
 
   Future<void> _loadStatus() async {
@@ -85,6 +89,11 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
     await _runCollectingAction(() async {
       await BankNotificationService.setEnabled(enabled);
       await _loadStatus();
+      if (enabled && _collecting?.alertAllowed == false) {
+        // 거부해도 수집은 계속합니다. 팝업이 뜨지 않는다는 안내만 카드에 남습니다.
+        await NotificationService.instance.requestPermission();
+        await _loadStatus();
+      }
       if (enabled && _collecting?.accessGranted == false) {
         await BankNotificationService.openSettings();
       }
@@ -253,6 +262,8 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
                         onChanged: _toggleCollecting,
                         onOpenSettings: () => _runCollectingAction(
                             BankNotificationService.openSettings),
+                        onOpenAlertSettings:
+                            NotificationService.instance.openSystemSettings,
                       ),
                       const SizedBox(height: 14),
                     ],
