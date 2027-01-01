@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/bank_notification_service.dart';
 import '../services/pending_transaction_store.dart';
 
 class SessionTokens {
@@ -138,6 +139,11 @@ class TokenStorage {
       if (_useSecureStorage) await _secureStorage.invokeMethod<void>('delete');
       _loaded = Future.value(null);
       await prefs.remove(_nicknameKey);
+      try {
+        await BankNotificationService.clear();
+      } catch (_) {
+        // 모은 거래를 지우지 못해도 로그아웃은 끝나야 합니다.
+      }
       await prefs.remove(PendingTransactionStore.storageKey);
       return current;
     },
