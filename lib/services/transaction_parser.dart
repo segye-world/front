@@ -53,7 +53,8 @@ class TransactionParseResult {
 class TransactionParser {
   static const _number = r'(\d{1,3}(?:,\d{3})+|\d+)';
 
-  static final _notTransaction = RegExp(r'인증번호|\(광고\)|예정');
+  static final _notTransaction =
+      RegExp(r'인증번호|\(광고\)|예정|거절|실패|한도\s*초과');
   static final _cancelled = RegExp(r'취소');
   static final _balance = RegExp(r'잔액\s*[\d,]*\s*원?');
 
