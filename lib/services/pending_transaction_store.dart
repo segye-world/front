@@ -15,7 +15,14 @@ class PendingTransaction {
   /// 금액과 시각이 같은 실제 거래를 막지 않도록 거래 내용과 상관없이 정합니다.
   final String importKey;
 
-  const PendingTransaction({required this.transaction, required this.importKey});
+  /// 알림을 보낸 앱의 이름. 직접 붙여넣은 거래에는 없습니다.
+  final String? source;
+
+  const PendingTransaction({
+    required this.transaction,
+    required this.importKey,
+    this.source,
+  });
 }
 
 /// 문자·알림에서 읽었지만 아직 사용자가 확인하지 않은 거래. 기기에만 둡니다.
@@ -92,6 +99,7 @@ class PendingTransactionStore {
         'amount': item.transaction.amount,
         'time': item.transaction.time.toIso8601String(),
         'importKey': item.importKey,
+        if (item.source != null) 'source': item.source,
       };
 
   static PendingTransaction _decode(Map<String, dynamic> json) =>
@@ -103,5 +111,6 @@ class PendingTransactionStore {
           time: DateTime.parse(json['time'] as String),
         ),
         importKey: json['importKey'] as String,
+        source: json['source'] as String?,
       );
 }

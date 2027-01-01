@@ -7,11 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_bank_notification_channel.dart';
 
-Map<String, Object> _collected(String id, {int amount = 60000}) => {
+Map<String, Object> _collected(String id, {int amount = 60000, String? source}) => {
       'id': id,
       'direction': 'expense',
       'amount': amount,
       'time': '2026-08-29T03:55',
+      if (source != null) 'source': source,
     };
 
 void main() {
@@ -37,6 +38,18 @@ void main() {
     expect(item.transaction.amount, 60000);
     expect(item.transaction.time, DateTime(2026, 8, 29, 3, 55));
     expect(channel.items, isEmpty);
+  });
+
+  test('알림을 보낸 앱 이름을 함께 저장하고, 이름이 없어도 읽는다', () async {
+    channel.items = [
+      _collected('a', source: '카카오톡'),
+      _collected('b', amount: 5000),
+    ];
+    await BankNotificationService.collect();
+
+    final items = await PendingTransactionStore.load();
+    expect({for (final item in items) item.importKey: item.source},
+        {'a': '카카오톡', 'b': null});
   });
 
   test('기기에서 지우지 못해 다시 가져와도 한 번만 들어간다', () async {

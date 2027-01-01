@@ -92,5 +92,6 @@ class BankNotificationService {
           time: DateTime.parse(item['time'] as String),
         ),
         importKey: item['id'] as String,
+        source: item['source'] as String?,
       );
 }
