@@ -182,6 +182,8 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
                   for (final item in items) ...[
                     _PendingCard(
                       item: item,
+                      maybeOwnTransfer: items.any((other) =>
+                          TransactionParser.looksLikeOwnTransfer(item, other)),
                       onRegister: _isBusy ? null : () => _register(item),
                       onDiscard: _isBusy ? null : () => _discard(item),
                     ),
@@ -242,11 +244,13 @@ class _EmptyItems extends StatelessWidget {
 
 class _PendingCard extends StatelessWidget {
   final ParsedTransaction item;
+  final bool maybeOwnTransfer;
   final VoidCallback? onRegister;
   final VoidCallback? onDiscard;
 
   const _PendingCard({
     required this.item,
+    required this.maybeOwnTransfer,
     required this.onRegister,
     required this.onDiscard,
   });
@@ -287,6 +291,13 @@ class _PendingCard extends StatelessWidget {
               color: isExpense ? AppColors.expense : AppColors.income,
             ),
           ),
+          if (maybeOwnTransfer) ...[
+            const SizedBox(height: 6),
+            const Text(
+              '내 계좌끼리 옮긴 돈일 수 있어요. 그렇다면 지워 주세요.',
+              style: AppTextStyles.caption,
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [
