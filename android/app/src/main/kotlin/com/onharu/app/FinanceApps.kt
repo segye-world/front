@@ -39,6 +39,18 @@ object FinanceApps {
             "kr.co.jbbank.privatebank" to "전북은행",
             "com.jejubank.smartnew" to "제주은행",
         ),
+        "카드" to linkedMapOf(
+            "com.shcard.smartpay" to "신한 SOL페이",
+            "net.ib.android.smcard" to "모니모(삼성카드)",
+            "com.hyundaicard.appcard" to "현대카드",
+            "com.kbcard.cxh.appcard" to "KB Pay",
+            "com.lcacApp" to "디지로카(롯데카드)",
+            "com.hanaskcard.paycla" to "하나Pay",
+            "kr.co.hanamembers.hmscustomer" to "하나머니(트래블로그)",
+            "com.wooricard.smartapp" to "우리WON카드",
+            "nh.smart.nhallonepay" to "NH pay",
+            "kvp.jjy.MispAndroid320" to "페이북(BC카드)",
+        ),
     )
 
     private val names = groups.values.flatMap { it.entries }.associate { it.key to it.value }
