@@ -15,9 +15,13 @@ class BankNotificationStatus {
   /// 기기 설정에서 알림 접근을 허용했는지.
   final bool accessGranted;
 
+  /// 알림을 읽는 앱의 이름. 은행, 카드 같은 종류별로 묶습니다.
+  final Map<String, List<String>> apps;
+
   const BankNotificationStatus({
     required this.enabled,
     required this.accessGranted,
+    required this.apps,
   });
 }
 
@@ -40,10 +44,13 @@ class BankNotificationService {
       debugSupported ?? (!kIsWeb && Platform.isAndroid);
 
   static Future<BankNotificationStatus> fetchStatus() async {
-    final status = await _channel.invokeMapMethod<String, bool>('status');
+    final status = await _channel.invokeMapMethod<String, Object>('status');
     return BankNotificationStatus(
-      enabled: status!['enabled']!,
-      accessGranted: status['accessGranted']!,
+      enabled: status!['enabled'] as bool,
+      accessGranted: status['accessGranted'] as bool,
+      apps: (status['apps'] as Map).map(
+        (group, names) => MapEntry(group as String, (names as List).cast<String>()),
+      ),
     );
   }
 

@@ -28,7 +28,11 @@ class BankNotificationChannel(private val activity: Activity, messenger: BinaryM
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "status" -> result.success(
-                mapOf("enabled" to store.isEnabled, "accessGranted" to isAccessGranted()),
+                mapOf(
+                    "enabled" to store.isEnabled,
+                    "accessGranted" to isAccessGranted(),
+                    "apps" to FinanceApps.namesByGroup(),
+                ),
             )
             "setEnabled" -> {
                 store.isEnabled = call.arguments as Boolean
