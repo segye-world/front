@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/pending_transaction_store.dart';
+
 class SessionTokens {
   SessionTokens(this.accessToken, this.refreshToken, {Object? sessionId})
     : sessionId = sessionId ?? Object();
@@ -136,6 +138,7 @@ class TokenStorage {
       if (_useSecureStorage) await _secureStorage.invokeMethod<void>('delete');
       _loaded = Future.value(null);
       await prefs.remove(_nicknameKey);
+      await prefs.remove(PendingTransactionStore.storageKey);
       return current;
     },
   );
