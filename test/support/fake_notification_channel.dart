@@ -10,6 +10,9 @@ class FakeNotificationChannel {
 
   final pending = <int, Map<dynamic, dynamic>>{};
   final active = <int>{};
+
+  /// 안드로이드 쪽에서 tag 를 붙여 직접 띄운 알림.
+  final tagged = <int>{};
   final calls = <String>[];
   bool permitted = true;
 
@@ -82,11 +85,13 @@ class FakeNotificationChannel {
       case 'cancelAll':
         pending.clear();
         active.clear();
+        tagged.clear();
       case 'pendingNotificationRequests':
         return pending.values.toList();
       case 'getActiveNotifications':
         return [
           for (final id in active) {'id': id},
+          for (final id in tagged) {'id': id, 'tag': 'native'},
         ];
     }
     return null;

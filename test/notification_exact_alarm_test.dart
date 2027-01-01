@@ -62,7 +62,7 @@ void main() {
   });
 
   group('앱으로 돌아왔을 때', () {
-    int syncs() => device.calls.where((c) => c == 'cancelAll').length;
+    int syncs() => device.calls.where((c) => c == 'getActiveNotifications').length;
 
     test('권한을 켰으면 기존 예약을 정확한 알람으로 다시 건다', () async {
       await service.onLogin();
