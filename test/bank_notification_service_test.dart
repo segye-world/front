@@ -63,11 +63,14 @@ void main() {
     expect(channel.items, isEmpty);
   });
 
-  test('은행 앱 두 개가 같은 거래를 알려도 한 번만 들어간다', () async {
-    channel.items = [_collected('a'), _collected('b')];
+  test('앱 두 개가 같은 거래를 알려도 마음대로 지우지 않는다', () async {
+    channel.items = [
+      _collected('a', source: 'KB Pay'),
+      _collected('b', source: 'KB스타뱅킹'),
+    ];
     await BankNotificationService.collect();
 
-    expect(await pendingKeys(), ['a']);
+    expect(await pendingKeys(), unorderedEquals(['a', 'b']));
     expect(channel.items, isEmpty);
   });
 

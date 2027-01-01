@@ -57,16 +57,16 @@ class PendingTransactionStore {
         return true;
       });
 
-  /// 휴대폰에서 자동으로 모은 거래를 넣습니다. 이미 있는 거래는 건너뜁니다.
+  /// 휴대폰에서 자동으로 모은 거래를 넣습니다. 이미 가져온 거래는 건너뜁니다.
   ///
+  /// 금액과 시각이 같아도 서로 다른 거래일 수 있으므로 지우지 않고 확인 화면에서 물어봅니다.
   /// 모을 때 정한 importKey 를 그대로 써서, 같은 거래를 다시 가져와도 한 번만 등록되게 합니다.
   static Future<void> addCollected(List<PendingTransaction> collected) =>
       _writes.run(() async {
         final items = await load();
         for (final pending in collected) {
           final exists = items.any((item) =>
-              item.importKey == pending.importKey ||
-              item.transaction == pending.transaction);
+              item.importKey == pending.importKey);
           if (!exists) items.add(pending);
         }
         await _save(items);
