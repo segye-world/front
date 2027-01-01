@@ -191,6 +191,18 @@ void main() {
     expect(find.text('확인할 거래 0건'), findsOneWidget);
   });
 
+  testWidgets('금액과 시각이 비슷한 거래가 둘이면 지우지 않고 알려 준다', (tester) async {
+    channel.items = [
+      _collected,
+      {..._collected, 'id': 'b', 'time': '2026-08-29T03:57'},
+      {..._collected, 'id': 'c', 'time': '2026-08-29T04:30'},
+    ];
+    await pump(tester, const TransactionInboxScreen());
+
+    expect(find.text('확인할 거래 3건'), findsOneWidget);
+    expect(find.textContaining('같은 거래일 수 있어요'), findsNWidgets(2));
+  });
+
   testWidgets('당겨서 새로고침하면 모인 거래를 보여준다', (tester) async {
     await pump(tester, const TransactionInboxScreen());
     channel.items = [_collected];

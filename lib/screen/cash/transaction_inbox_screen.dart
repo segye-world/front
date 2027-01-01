@@ -271,6 +271,10 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
                         maybeOwnTransfer: items.any((other) =>
                             TransactionParser.looksLikeOwnTransfer(
                                 item.transaction, other.transaction)),
+                        maybeSame: items.any((other) =>
+                            !identical(other, item) &&
+                            TransactionParser.looksLikeSameTransaction(
+                                item.transaction, other.transaction)),
                         onRegister: _isBusy ? null : () => _register(item),
                         onDiscard: _isBusy ? null : () => _discard(item),
                       ),
@@ -338,12 +342,14 @@ class _EmptyItems extends StatelessWidget {
 class _PendingCard extends StatelessWidget {
   final ParsedTransaction item;
   final bool maybeOwnTransfer;
+  final bool maybeSame;
   final VoidCallback? onRegister;
   final VoidCallback? onDiscard;
 
   const _PendingCard({
     required this.item,
     required this.maybeOwnTransfer,
+    required this.maybeSame,
     required this.onRegister,
     required this.onDiscard,
   });
@@ -388,6 +394,13 @@ class _PendingCard extends StatelessWidget {
             const SizedBox(height: 6),
             const Text(
               '내 계좌끼리 옮긴 돈일 수 있어요. 그렇다면 지워 주세요.',
+              style: AppTextStyles.caption,
+            ),
+          ],
+          if (maybeSame) ...[
+            const SizedBox(height: 6),
+            const Text(
+              '목록에 있는 다른 거래와 같은 거래일 수 있어요. 그렇다면 하나만 등록해 주세요.',
               style: AppTextStyles.caption,
             ),
           ],
