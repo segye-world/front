@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:segye_world/screen/cash/cash_detail__screen.dart';
 import 'package:segye_world/screen/cash/cash_records_screen.dart';
+import 'package:segye_world/screen/cash/transaction_inbox_screen.dart';
 import 'package:segye_world/screen/day/day_detail__screen.dart';
 import 'package:segye_world/screen/day/my_expense_category_screen.dart';
 import 'package:segye_world/screen/day/my_faq_screen.dart';
@@ -19,6 +20,7 @@ final screens = <String, (Widget, AppNavItem)>{
   '메인': (const MainScreen(), AppNavItem.home),
   '캐시 상세': (const CashDetailScreen(), AppNavItem.cash),
   '캐시 내역': (const CashRecordsScreen(), AppNavItem.cash),
+  '문자·알림 등록': (const TransactionInboxScreen(), AppNavItem.cash),
   '마이페이지': (const MyPageScreen(), AppNavItem.mypage),
   '소비 카테고리': (const MyExpenseCategoryScreen(), AppNavItem.mypage),
   '프로필 관리': (const MyProfileManageScreen(), AppNavItem.mypage),
