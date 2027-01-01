@@ -191,31 +191,35 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
       body: SafeArea(
         child: items == null
             ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-                children: [
-                  const _Notice(),
-                  const SizedBox(height: 14),
-                  AppPrimaryButton(
-                    label: '문자 붙여넣기',
-                    onPressed: _isBusy ? null : _paste,
-                  ),
-                  const SizedBox(height: 24),
-                  Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
-                  const SizedBox(height: 10),
-                  if (items.isEmpty) const _EmptyItems(),
-                  for (final item in items) ...[
-                    _PendingCard(
-                      item: item.transaction,
-                      maybeOwnTransfer: items.any((other) =>
-                          TransactionParser.looksLikeOwnTransfer(
-                              item.transaction, other.transaction)),
-                      onRegister: _isBusy ? null : () => _register(item),
-                      onDiscard: _isBusy ? null : () => _discard(item),
+            : RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                  children: [
+                    const _Notice(),
+                    const SizedBox(height: 14),
+                    AppPrimaryButton(
+                      label: '문자 붙여넣기',
+                      onPressed: _isBusy ? null : _paste,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 24),
+                    Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
+                    const SizedBox(height: 10),
+                    if (items.isEmpty) const _EmptyItems(),
+                    for (final item in items) ...[
+                      _PendingCard(
+                        item: item.transaction,
+                        maybeOwnTransfer: items.any((other) =>
+                            TransactionParser.looksLikeOwnTransfer(
+                                item.transaction, other.transaction)),
+                        onRegister: _isBusy ? null : () => _register(item),
+                        onDiscard: _isBusy ? null : () => _discard(item),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ],
-                ],
+                ),
               ),
       ),
       bottomNavigationBar: const AppBottomNavBar(currentItem: AppNavItem.cash),
