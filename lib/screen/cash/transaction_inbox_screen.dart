@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../models/account_record_model.dart';
 import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
 import '../../services/category_api.dart';
@@ -85,6 +86,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
         detected: item,
       );
       if (input == null || !mounted) return;
+      if (await _isRecorded(input) && !await _confirmDuplicate()) return;
 
       await AccountRecordApi.create(
         amount: input.amount,
@@ -109,6 +111,32 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
+  }
+
+  /// 같은 시각, 같은 금액의 내역이 가계부에 이미 있는지 확인합니다.
+  Future<bool> _isRecorded(TransactionInput input) async {
+    final time = input.transactionTime;
+    final date = '${time.year}-${_twoDigits(time.month)}-${_twoDigits(time.day)}';
+    final records = await AccountRecordApi.fetchByDate(date);
+    return records.any((AccountRecordModel record) =>
+        record.categoryType == input.category.type &&
+        record.amount == input.amount &&
+        record.transactionTime.hour == time.hour &&
+        record.transactionTime.minute == time.minute);
+  }
+
+  Future<bool> _confirmDuplicate() async {
+    if (!mounted) return false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AppDialog(
+        title: '이미 등록된 거래 같아요',
+        content: const Text('같은 시각, 같은 금액의 내역이 가계부에 있습니다.\n그래도 등록할까요?'),
+        confirmLabel: '등록',
+        onConfirm: () => Navigator.pop(ctx, true),
+      ),
+    );
+    return confirmed == true && mounted;
   }
 
   @override
