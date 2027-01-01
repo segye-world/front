@@ -205,4 +205,17 @@ void main() {
     await paste(tester, '농협 입금60,000원 2026/08/29 03:55');
     expect(hint, findsNWidgets(2));
   });
+
+  testWidgets('읽지 못한 문자는 직접 입력할 수 있고, 같은 문자는 한 번만 들어간다', (tester) async {
+    await pump(tester, const TransactionInboxScreen());
+    await paste(tester, '안녕하세요');
+    await tapText(tester, '직접 입력');
+    expect(find.text('기록 저장하기'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    await paste(tester, '농협 입금25,000원 08/24 20:27');
+    await paste(tester, '농협 입금25,000원 08/24 20:27');
+    expect(find.text('확인할 거래 1건'), findsOneWidget);
+  });
 }
