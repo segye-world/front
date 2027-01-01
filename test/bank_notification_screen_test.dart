@@ -128,4 +128,29 @@ void main() {
     expect(switchValue(tester), isFalse);
     expect(channel.calls, isNot(contains('setEnabled')));
   });
+
+  testWidgets('동의하면 켜고, 알림 접근이 없으면 설정을 연 뒤 돌아왔을 때 안내를 지운다', (tester) async {
+    await pump(tester, const TransactionInboxScreen());
+    await tapSwitch(tester);
+    await tapText(tester, '동의하고 켜기');
+
+    expect(channel.enabled, isTrue);
+    expect(channel.calls, contains('openSettings'));
+    expect(find.text('설정 열기'), findsOneWidget);
+
+    channel.accessGranted = true;
+    await resume(tester);
+    expect(find.text('설정 열기'), findsNothing);
+    expect(switchValue(tester), isTrue);
+  });
+
+  testWidgets('이미 알림 접근을 허용했으면 설정을 열지 않는다', (tester) async {
+    channel.accessGranted = true;
+    await pump(tester, const TransactionInboxScreen());
+    await tapSwitch(tester);
+    await tapText(tester, '동의하고 켜기');
+
+    expect(channel.enabled, isTrue);
+    expect(channel.calls, isNot(contains('openSettings')));
+  });
 }
