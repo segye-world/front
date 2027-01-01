@@ -48,7 +48,7 @@ class BankNotificationCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     const Text(
-                      '입출금 알림이 오면 확인할 거래에 자동으로 넣어요.',
+                      '입출금 알림이 오면 자동으로 모아요.',
                       style: AppTextStyles.caption,
                     ),
                   ],
