@@ -268,6 +268,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
                     for (final item in items) ...[
                       _PendingCard(
                         item: item.transaction,
+                        source: item.source,
                         maybeOwnTransfer: items.any((other) =>
                             TransactionParser.looksLikeOwnTransfer(
                                 item.transaction, other.transaction)),
@@ -341,6 +342,9 @@ class _EmptyItems extends StatelessWidget {
 
 class _PendingCard extends StatelessWidget {
   final ParsedTransaction item;
+
+  /// 알림을 보낸 앱의 이름. 붙여넣은 문자면 null 입니다.
+  final String? source;
   final bool maybeOwnTransfer;
   final bool maybeSame;
   final VoidCallback? onRegister;
@@ -348,6 +352,7 @@ class _PendingCard extends StatelessWidget {
 
   const _PendingCard({
     required this.item,
+    required this.source,
     required this.maybeOwnTransfer,
     required this.maybeSame,
     required this.onRegister,
@@ -376,7 +381,16 @@ class _PendingCard extends StatelessWidget {
                   color: isExpense ? AppColors.expense : AppColors.income,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  source ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption,
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
                 '${time.month}월 ${time.day}일 ${_twoDigits(time.hour)}:${_twoDigits(time.minute)}',
                 style: AppTextStyles.caption,
