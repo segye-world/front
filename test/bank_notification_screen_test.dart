@@ -158,6 +158,37 @@ void main() {
     expect(channel.calls, isNot(contains('openSettings')));
   });
 
+  testWidgets('온하루 알림이 꺼져 있으면 수집 중에도 카드에서 안내한다', (tester) async {
+    channel
+      ..enabled = true
+      ..accessGranted = true
+      ..alertAllowed = false;
+    await pump(tester, const TransactionInboxScreen());
+    expect(find.text('온하루 알림이 꺼져 있어 팝업이 뜨지 않아요.'), findsOneWidget);
+
+    channel.alertAllowed = true;
+    await resume(tester);
+    expect(find.text('온하루 알림이 꺼져 있어 팝업이 뜨지 않아요.'), findsNothing);
+  });
+
+  testWidgets('온하루 알림을 거부해도 수집은 켜진다', (tester) async {
+    channel.alertAllowed = false;
+    await pump(tester, const TransactionInboxScreen());
+    await tapSwitch(tester);
+    await tapText(tester, '동의하고 켜기');
+
+    expect(switchValue(tester), isTrue);
+    expect(channel.calls, contains('openSettings'));
+  });
+
+  testWidgets('등록 페이지를 열면 팝업 알림을 지우고, 가계부만 열면 남긴다', (tester) async {
+    await pump(tester, const CashDetailScreen());
+    expect(channel.calls, isNot(contains('dismissAlert')));
+
+    await pump(tester, const TransactionInboxScreen());
+    expect(channel.calls, contains('dismissAlert'));
+  });
+
   testWidgets('끄면 바로 수집을 멈추고 이미 모인 거래는 남긴다', (tester) async {
     channel
       ..enabled = true
