@@ -106,7 +106,12 @@ class TransactionParser {
     final minute = int.parse(match[5]!);
     final writtenYear = match[1] == null ? null : int.parse(match[1]!);
 
-    final time = DateTime(writtenYear ?? receivedAt.year, month, day, hour, minute);
+    var time = DateTime(writtenYear ?? receivedAt.year, month, day, hour, minute);
+    // 12월 31일 거래의 알림이 1월 1일에 도착하면 지난해 거래입니다.
+    if (writtenYear == null &&
+        time.isAfter(receivedAt.add(const Duration(days: 1)))) {
+      time = DateTime(receivedAt.year - 1, month, day, hour, minute);
+    }
     final valid = time.month == month && time.day == day &&
         time.hour == hour && time.minute == minute;
     return valid ? time : receivedAt;
