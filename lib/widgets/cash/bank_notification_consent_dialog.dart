@@ -42,7 +42,7 @@ Future<bool> showBankNotificationConsent(
                 body: '이 휴대폰에만 모아 두고, 직접 확인해 등록한 거래만 서버에 저장해요.',
               ),
               const Text(
-                '이어서 열리는 기기 설정에서 온하루의 알림 접근을 허용해 주세요. 언제든지 끌 수 있어요.',
+                '새 내역이 모이면 온하루 알림으로 알려드려요.\n이어서 열리는 기기 설정에서 온하루의 알림 접근을 허용해 주세요. 언제든지 끌 수 있어요.',
                 style: AppTextStyles.caption,
               ),
             ],
