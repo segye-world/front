@@ -18,6 +18,9 @@ class _FakeServer implements HttpClientAdapter {
   final saved = <Map<String, dynamic>>[];
   bool failSave = false;
 
+  /// 실패한 요청까지 포함해 등록 요청에 담긴 importKey.
+  final sentImportKeys = <Object?>[];
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -26,6 +29,7 @@ class _FakeServer implements HttpClientAdapter {
   ) async {
     final path = options.uri.path;
     if (options.method == 'POST') {
+      sentImportKeys.add((options.data as Map<String, dynamic>)['importKey']);
       if (failSave) return _json({'error': null}, 500);
       saved.add(options.data as Map<String, dynamic>);
       return _json({'data': _record});
@@ -172,6 +176,25 @@ void main() {
     await tapText(tester, '확인하고 등록하기');
     expect(find.text('확인할 거래 1건'), findsOneWidget);
     expect((await PendingTransactionStore.load()).single.transaction, _income);
+  });
+
+  testWidgets('응답을 못 받아 화면을 다시 열고 등록해도 같은 importKey 를 보낸다', (tester) async {
+    await PendingTransactionStore.add(_expense);
+    final importKey = (await PendingTransactionStore.load()).single.importKey;
+    server.failSave = true;
+    await pump(tester, const TransactionInboxScreen());
+    await tapText(tester, '확인하기');
+    await tapText(tester, '확인하고 등록하기');
+    expect(find.text('확인할 거래 1건'), findsOneWidget);
+
+    server.failSave = false;
+    await pump(tester, const SizedBox.shrink());
+    await pump(tester, const TransactionInboxScreen());
+    await tapText(tester, '확인하기');
+    await tapText(tester, '확인하고 등록하기');
+
+    expect(server.sentImportKeys, [importKey, importKey]);
+    expect(find.text('확인할 거래 0건'), findsOneWidget);
   });
 
   testWidgets('이미 등록된 거래 같으면 한 번 더 묻는다', (tester) async {
