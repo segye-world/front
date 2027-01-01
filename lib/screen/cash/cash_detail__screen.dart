@@ -6,6 +6,7 @@ import '../../models/account_record_model.dart';
 import '../../models/budget_model.dart';
 import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
+import '../../services/bank_notification_service.dart';
 import '../../services/budget_api.dart';
 import '../../services/category_api.dart';
 import '../../services/pending_transaction_store.dart';
@@ -26,7 +27,8 @@ class CashDetailScreen extends StatefulWidget {
   State<CashDetailScreen> createState() => _CashDetailScreenState();
 }
 
-class _CashDetailScreenState extends State<CashDetailScreen> {
+class _CashDetailScreenState extends State<CashDetailScreen>
+    with WidgetsBindingObserver {
   static const _primary = AppColors.primary;
   static const _lineColor = AppColors.primary;
   static const _green = AppColors.incomeAccent;
@@ -54,13 +56,26 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final now = DateTime.now();
     _visibleMonth = DateTime(now.year, now.month);
     _loadData();
     _loadPendingCount();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadPendingCount();
+  }
+
   Future<void> _loadPendingCount() async {
+    await BankNotificationService.collect();
     final pending = await PendingTransactionStore.load();
     if (mounted) setState(() => _pendingCount = pending.length);
   }

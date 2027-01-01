@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/account_record_model.dart';
 import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
+import '../../services/bank_notification_service.dart';
 import '../../services/category_api.dart';
 import '../../services/pending_transaction_store.dart';
 import '../../services/transaction_parser.dart';
@@ -10,6 +11,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/bank_notification_card.dart';
+import '../../widgets/cash/bank_notification_consent_dialog.dart';
 import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_primary_button.dart';
@@ -28,14 +31,78 @@ class TransactionInboxScreen extends StatefulWidget {
   State<TransactionInboxScreen> createState() => _TransactionInboxScreenState();
 }
 
-class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
+class _TransactionInboxScreenState extends State<TransactionInboxScreen>
+    with WidgetsBindingObserver {
   List<PendingTransaction>? _items;
   bool _isBusy = false;
+
+  /// 금융 앱 알림 자동 수집 상태. 지원하지 않거나 확인하지 못했으면 null 이고 카드를 숨깁니다.
+  BankNotificationStatus? _collecting;
 
   @override
   void initState() {
     super.initState();
-    _loadItems();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  /// 그동안 금융 앱 알림에서 모인 거래를 가져와 목록을 다시 보여 줍니다.
+  Future<void> _refresh() async {
+    await Future.wait([_loadStatus(), _collectAndLoad()]);
+  }
+
+  Future<void> _collectAndLoad() async {
+    await BankNotificationService.collect();
+    await _loadItems();
+  }
+
+  Future<void> _loadStatus() async {
+    if (!BankNotificationService.isSupported) return;
+    try {
+      final status = await BankNotificationService.fetchStatus();
+      if (mounted) setState(() => _collecting = status);
+    } catch (_) {
+      // 상태를 몰라도 붙여넣기와 대기 목록은 그대로 쓸 수 있습니다.
+    }
+  }
+
+  Future<void> _toggleCollecting(bool enabled) async {
+    if (enabled &&
+        !await showBankNotificationConsent(context, apps: _collecting!.apps)) {
+      return;
+    }
+    await _runCollectingAction(() async {
+      await BankNotificationService.setEnabled(enabled);
+      await _loadStatus();
+      if (enabled && _collecting?.accessGranted == false) {
+        await BankNotificationService.openSettings();
+      }
+    });
+  }
+
+  Future<void> _runCollectingAction(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e, stackTrace) {
+      if (!mounted) return;
+      showErrorSnackBar(
+        context,
+        e,
+        fallback: '금융 앱 알림 자동 수집을 설정하지 못했습니다.',
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<void> _loadItems() async {
@@ -163,6 +230,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
   @override
   Widget build(BuildContext context) {
     final items = _items;
+    final collecting = _collecting;
     return Scaffold(
       // 하단 바가 본문 위에 떠 있도록 본문을 바 뒤까지 늘립니다.
       extendBody: true,
@@ -171,31 +239,53 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
       body: SafeArea(
         child: items == null
             ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-                children: [
-                  const _Notice(),
-                  const SizedBox(height: 14),
-                  AppPrimaryButton(
-                    label: '문자 붙여넣기',
-                    onPressed: _isBusy ? null : _paste,
-                  ),
-                  const SizedBox(height: 24),
-                  Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
-                  const SizedBox(height: 10),
-                  if (items.isEmpty) const _EmptyItems(),
-                  for (final item in items) ...[
-                    _PendingCard(
-                      item: item.transaction,
-                      maybeOwnTransfer: items.any((other) =>
-                          TransactionParser.looksLikeOwnTransfer(
-                              item.transaction, other.transaction)),
-                      onRegister: _isBusy ? null : () => _register(item),
-                      onDiscard: _isBusy ? null : () => _discard(item),
+            : RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                  children: [
+                    const _Notice(),
+                    const SizedBox(height: 14),
+                    if (collecting != null) ...[
+                      BankNotificationCard(
+                        status: collecting,
+                        onChanged: _toggleCollecting,
+                        onOpenSettings: () => _runCollectingAction(
+                            BankNotificationService.openSettings),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    AppPrimaryButton(
+                      label: '문자 붙여넣기',
+                      onPressed: _isBusy ? null : _paste,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 24),
+                    Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
+                    const SizedBox(height: 10),
+                    if (items.isEmpty) _EmptyItems(
+                        isCollecting: collecting != null &&
+                            collecting.enabled &&
+                            collecting.accessGranted,
+                      ),
+                    for (final item in items) ...[
+                      _PendingCard(
+                        item: item.transaction,
+                        source: item.source,
+                        maybeOwnTransfer: items.any((other) =>
+                            TransactionParser.looksLikeOwnTransfer(
+                                item.transaction, other.transaction)),
+                        maybeSame: items.any((other) =>
+                            !identical(other, item) &&
+                            TransactionParser.looksLikeSameTransaction(
+                                item.transaction, other.transaction)),
+                        onRegister: _isBusy ? null : () => _register(item),
+                        onDiscard: _isBusy ? null : () => _discard(item),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ],
-                ],
+                ),
               ),
       ),
       bottomNavigationBar: const AppBottomNavBar(currentItem: AppNavItem.cash),
@@ -222,7 +312,7 @@ class _Notice extends StatelessWidget {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              '확인하고 등록한 거래만 가계부에 저장됩니다.\n문자 원문은 저장하지 않습니다.',
+              '확인하고 등록한 거래만 가계부에 저장됩니다.\n문자와 알림 원문은 저장하지 않습니다.',
               style: AppTextStyles.caption,
             ),
           ),
@@ -233,14 +323,19 @@ class _Notice extends StatelessWidget {
 }
 
 class _EmptyItems extends StatelessWidget {
-  const _EmptyItems();
+  /// 금융 앱 알림을 자동으로 모으는 중인지.
+  final bool isCollecting;
+
+  const _EmptyItems({required this.isCollecting});
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 40),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
       child: Text(
-        '확인할 거래가 없습니다.\n은행에서 받은 입출금 문자를 붙여넣어 보세요.',
+        isCollecting
+            ? '확인할 거래가 없습니다.\n금융 앱에서 입출금·결제 알림이 오면 여기에 모입니다.'
+            : '확인할 거래가 없습니다.\n은행에서 받은 입출금 문자를 붙여넣어 보세요.',
         textAlign: TextAlign.center,
         style: AppTextStyles.caption,
       ),
@@ -250,13 +345,19 @@ class _EmptyItems extends StatelessWidget {
 
 class _PendingCard extends StatelessWidget {
   final ParsedTransaction item;
+
+  /// 알림을 보낸 앱의 이름. 붙여넣은 문자면 null 입니다.
+  final String? source;
   final bool maybeOwnTransfer;
+  final bool maybeSame;
   final VoidCallback? onRegister;
   final VoidCallback? onDiscard;
 
   const _PendingCard({
     required this.item,
+    required this.source,
     required this.maybeOwnTransfer,
+    required this.maybeSame,
     required this.onRegister,
     required this.onDiscard,
   });
@@ -283,7 +384,16 @@ class _PendingCard extends StatelessWidget {
                   color: isExpense ? AppColors.expense : AppColors.income,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  source ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption,
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
                 '${time.month}월 ${time.day}일 ${_twoDigits(time.hour)}:${_twoDigits(time.minute)}',
                 style: AppTextStyles.caption,
@@ -301,6 +411,13 @@ class _PendingCard extends StatelessWidget {
             const SizedBox(height: 6),
             const Text(
               '내 계좌끼리 옮긴 돈일 수 있어요. 그렇다면 지워 주세요.',
+              style: AppTextStyles.caption,
+            ),
+          ],
+          if (maybeSame) ...[
+            const SizedBox(height: 6),
+            const Text(
+              '목록에 있는 다른 거래와 같은 거래일 수 있어요. 그렇다면 하나만 등록해 주세요.',
               style: AppTextStyles.caption,
             ),
           ],
