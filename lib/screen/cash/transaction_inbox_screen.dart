@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../routes/routes.dart';
+import '../../services/account_record_api.dart';
+import '../../services/category_api.dart';
 import '../../services/pending_transaction_store.dart';
 import '../../services/transaction_parser.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/cash/transaction_dialog.dart';
 import '../../widgets/common/app_dialog.dart';
 import '../../widgets/common/app_primary_button.dart';
 import '../../widgets/common/app_snackbar.dart';
@@ -25,6 +29,7 @@ class TransactionInboxScreen extends StatefulWidget {
 
 class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
   List<ParsedTransaction>? _items;
+  bool _isBusy = false;
 
   @override
   void initState() {
@@ -65,6 +70,47 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
     }
   }
 
+  /// 입력 팝업에서 확인을 마친 내용만 저장합니다.
+  Future<void> _register(ParsedTransaction item) async {
+    if (_isBusy || !mounted) return;
+    setState(() => _isBusy = true);
+    try {
+      final categories = await CategoryApi.fetchAll();
+      if (!mounted) return;
+      final input = await showTransactionDialog(
+        context,
+        categories: categories,
+        onManageCategories: () =>
+            Navigator.of(context).pushNamed(Routes.myExpenseCategory),
+        detected: item,
+      );
+      if (input == null || !mounted) return;
+
+      await AccountRecordApi.create(
+        amount: input.amount,
+        categoryId: input.category.id,
+        sourceCategoryId: input.sourceCategory?.id,
+        scheduleId: input.scheduleId,
+        transactionTime: input.transactionTime,
+        memo: input.memo,
+      );
+      await PendingTransactionStore.remove(item);
+      await _loadItems();
+      if (!mounted) return;
+      showAppSnackBar(context, input.isExpense ? '지출을 등록했습니다.' : '수입을 등록했습니다.');
+    } catch (e, stackTrace) {
+      if (!mounted) return;
+      showErrorSnackBar(
+        context,
+        e,
+        fallback: '가계부에 등록하지 못했습니다.',
+        stackTrace: stackTrace,
+      );
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
@@ -83,7 +129,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
                   const SizedBox(height: 14),
                   AppPrimaryButton(
                     label: '문자 붙여넣기',
-                    onPressed: _paste,
+                    onPressed: _isBusy ? null : _paste,
                   ),
                   const SizedBox(height: 24),
                   Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
@@ -92,6 +138,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
                   for (final item in items) ...[
                     _PendingCard(
                       item: item,
+                      onRegister: _isBusy ? null : () => _register(item),
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -150,9 +197,11 @@ class _EmptyItems extends StatelessWidget {
 
 class _PendingCard extends StatelessWidget {
   final ParsedTransaction item;
+  final VoidCallback? onRegister;
 
   const _PendingCard({
     required this.item,
+    required this.onRegister,
   });
 
   @override
@@ -190,6 +239,14 @@ class _PendingCard extends StatelessWidget {
             style: AppTextStyles.amount.copyWith(
               color: isExpense ? AppColors.expense : AppColors.income,
             ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: AppPrimaryButton(label: '확인하기', onPressed: onRegister),
+              ),
+            ],
           ),
         ],
       ),
