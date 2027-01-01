@@ -398,7 +398,11 @@ class _TransactionDialogState extends State<TransactionDialog> {
               const SizedBox(height: 22),
               AppPrimaryButton(
                 backgroundColor: activeColor,
-                label: widget.record == null ? '기록 저장하기' : '수정 저장하기',
+                label: widget.record != null
+                    ? '수정 저장하기'
+                    : widget.detected != null
+                        ? '확인하고 등록하기'
+                        : '기록 저장하기',
                 onPressed: selectedCategory == null
                     ? null
                     : () {
