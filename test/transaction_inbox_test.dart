@@ -138,6 +138,7 @@ void main() {
 
   testWidgets('확인 팝업에서 등록을 눌러야 저장되고 목록에서 빠진다', (tester) async {
     await PendingTransactionStore.add(_expense);
+    final importKey = (await PendingTransactionStore.load()).single.importKey;
     await pump(tester, const TransactionInboxScreen());
 
     await tapText(tester, '확인하기');
@@ -151,6 +152,7 @@ void main() {
       'amount': 60000,
       'sourceCategoryId': 2,
       'transactionTime': '2026-08-29T03:55:00',
+      'importKey': importKey,
     });
     expect(find.text('확인할 거래 0건'), findsOneWidget);
   });
