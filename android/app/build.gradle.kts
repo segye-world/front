@@ -82,4 +82,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    testImplementation("junit:junit:4.13.2")
+    // 단위 테스트의 android.jar 에는 org.json 이 비어 있어 따로 넣는다.
+    testImplementation("org.json:json:20250517")
 }

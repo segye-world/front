@@ -53,12 +53,17 @@ class TransactionParseResult {
 class TransactionParser {
   static const _number = r'(\d{1,3}(?:,\d{3})+|\d+)';
 
-  static final _notTransaction = RegExp(r'인증번호|\(광고\)|예정');
+  static final _notTransaction =
+      RegExp(r'인증번호|\(광고\)|예정|거절|실패|한도\s*초과');
   static final _cancelled = RegExp(r'취소');
-  static final _balance = RegExp(r'잔액\s*[\d,]*\s*원?');
+  // 이번 거래 금액이 아닌 계좌 잔액과 카드 누적 이용 금액.
+  static final _balance = RegExp(r'(?:잔액|누적(?:\s*(?:이용)?\s*금액)?)\s*[\d,]*\s*원?');
 
   // "입출금 알림" 같은 제목의 "출금"은 거래 방향이 아닙니다.
   static final _direction = RegExp(r'입금|(?<!입)출금');
+
+  // 카드·간편결제 알림에는 입금·출금이 없으므로 이 말로 지출임을 압니다.
+  static final _payment = RegExp(r'승인|결제');
 
   static final _amountAfterDirection =
       RegExp('(?:입금|(?<!입)출금)\\]?\\s*$_number\\s*원');
@@ -90,6 +95,7 @@ class TransactionParser {
         _amountWithWon.firstMatch(text) ??
         _bareAmountAfterDirection.firstMatch(text);
     final amount = int.tryParse(amountMatch?[1]?.replaceAll(',', '') ?? '');
+    if (directions.isEmpty && _payment.hasMatch(text)) directions.add('출금');
     if (directions.length != 1 || amount == null || amount <= 0) {
       return const TransactionParseResult.unrecognized();
     }
@@ -111,6 +117,12 @@ class TransactionParser {
   /// 내 계좌끼리 옮긴 돈으로 보이는지 확인합니다. 확정하지 않고 확인 화면에서 물어볼 때 씁니다.
   static bool looksLikeOwnTransfer(ParsedTransaction a, ParsedTransaction b) =>
       a.direction != b.direction &&
+      a.amount == b.amount &&
+      a.time.difference(b.time).abs() <= const Duration(minutes: 3);
+
+  /// 카드 승인과 계좌 출금처럼 한 거래를 두 앱이 알린 것으로 보이는지 확인합니다. 확정하지 않습니다.
+  static bool looksLikeSameTransaction(ParsedTransaction a, ParsedTransaction b) =>
+      a.direction == b.direction &&
       a.amount == b.amount &&
       a.time.difference(b.time).abs() <= const Duration(minutes: 3);
 

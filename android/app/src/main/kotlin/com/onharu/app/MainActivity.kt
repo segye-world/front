@@ -17,6 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        BankNotificationChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         val sessions = AuthSessionStorage(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.onharu.app/auth_session")
             .setMethodCallHandler { call, result ->

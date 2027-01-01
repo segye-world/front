@@ -122,4 +122,22 @@ void main() {
     expect(TransactionParser.looksLikeOwnTransfer(out, other), isFalse);
     expect(TransactionParser.looksLikeOwnTransfer(out, out), isFalse);
   });
+
+  test('금액과 방향이 같고 3분 이내면 같은 거래일 수 있다고 본다', () {
+    ParsedTransaction at(int minute, {int amount = 12000, bool income = false}) =>
+        ParsedTransaction(
+          direction:
+              income ? TransactionDirection.income : TransactionDirection.expense,
+          amount: amount,
+          time: DateTime(2026, 11, 15, 20, minute),
+        );
+    bool same(ParsedTransaction other) =>
+        TransactionParser.looksLikeSameTransaction(at(10), other);
+
+    expect(same(at(10)), isTrue);
+    expect(same(at(13)), isTrue);
+    expect(same(at(14)), isFalse);
+    expect(same(at(10, amount: 12001)), isFalse);
+    expect(same(at(10, income: true)), isFalse);
+  });
 }
