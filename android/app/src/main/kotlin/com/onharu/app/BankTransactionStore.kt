@@ -14,11 +14,11 @@ class BankTransactionStore(context: Context) {
     private val preferences =
         context.applicationContext.getSharedPreferences("onharu_bank_notifications", Context.MODE_PRIVATE)
 
-    /** 사용자가 앱에서 자동 수집을 켰는지. 켜기 전에는 어떤 알림도 읽지 않는다. */
+    /** 사용자가 지금 읽는 앱의 범위에 동의하고 자동 수집을 켰는지. 켜기 전에는 어떤 알림도 읽지 않는다. */
     var isEnabled: Boolean
-        get() = synchronized(lock) { preferences.getBoolean(KEY_ENABLED, false) }
+        get() = synchronized(lock) { preferences.getInt(KEY_CONSENT, 0) == CONSENT_VERSION }
         set(value) = synchronized(lock) {
-            check(preferences.edit().putBoolean(KEY_ENABLED, value).commit())
+            check(preferences.edit().putInt(KEY_CONSENT, if (value) CONSENT_VERSION else 0).commit())
         }
 
     fun add(transaction: BankTransaction, source: String) = synchronized(lock) {
@@ -60,7 +60,10 @@ class BankTransactionStore(context: Context) {
     private companion object {
         val lock = Any()
         val FIELDS = listOf("id", "direction", "amount", "time", "source")
-        const val KEY_ENABLED = "enabled"
+        const val KEY_CONSENT = "consent"
+
+        // 읽는 앱의 범위를 넓히면 올린다. 다시 동의하기 전까지 수집하지 않는다. (1: 은행, 2: 은행·카드·간편결제·증권)
+        const val CONSENT_VERSION = 2
         const val KEY_ITEMS = "items"
 
         // 앱을 오래 열지 않아도 저장 공간이 계속 늘지 않게 최근 거래만 둔다.
