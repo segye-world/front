@@ -85,4 +85,19 @@ void main() {
       }
     });
   });
+
+  group('읽지 못한 알림은 직접 입력으로 넘긴다', () {
+    test('금액이 없거나, 방향이 둘이거나, 취소된 거래', () {
+      for (final body in [
+        '입금 08/24 20:27',
+        '입금 301-1234-5678',
+        '입금 10,000원 출금 10,000원',
+        '출금취소 10,000원 08/24 20:27',
+        '오늘의 걸음 수를 확인하세요',
+      ]) {
+        expect(parse('알림', body).status, TransactionParseStatus.unrecognized,
+            reason: body);
+      }
+    });
+  });
 }
