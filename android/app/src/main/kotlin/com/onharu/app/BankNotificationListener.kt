@@ -8,18 +8,18 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-/** 은행 앱의 입출금 알림을 읽어 확인 대기 거래로 모은다. 앱이 꺼져 있어도 시스템이 실행한다. */
+/** 금융사 앱의 입출금·결제 알림을 읽어 확인 대기 거래로 모은다. 앱이 꺼져 있어도 시스템이 실행한다. */
 class BankNotificationListener : NotificationListenerService() {
     private val store by lazy { BankTransactionStore(this) }
 
-    // 은행 앱이 같은 알림을 다시 띄워도 한 번만 모은다. 원문을 남기지 않도록 메모리에만 둔다.
+    // 앱이 같은 알림을 다시 띄워도 한 번만 모은다. 원문을 남기지 않도록 메모리에만 둔다.
     private val handled = object : LinkedHashMap<String, Int>() {
         override fun removeEldestEntry(eldest: Map.Entry<String, Int>) = size > MAX_HANDLED
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        // 은행 앱이 아니면 제목과 본문을 꺼내지 않는다.
-        if (sbn.packageName !in BANK_PACKAGES) return
+        // 금융사 앱이 아니면 제목과 본문을 꺼내지 않는다.
+        if (FinanceApps.nameOf(sbn.packageName) == null) return
         try {
             if (store.isEnabled) collect(sbn)
         } catch (_: Exception) {
@@ -46,16 +46,5 @@ class BankNotificationListener : NotificationListenerService() {
 
     private companion object {
         const val MAX_HANDLED = 200
-
-        // 은행 앱만 둔다. 문자 앱에는 다른 사람과 나눈 대화가 있으므로 넣지 않는다.
-        val BANK_PACKAGES = setOf(
-            "nh.smart.banking", // NH스마트뱅킹
-            "com.nh.mobilenoti", // NH스마트알림
-            "com.kakaobank.channel", // 카카오뱅크
-            "com.shinhan.sbanking", // 신한 SOL
-            "com.kbstar.kbbank", // KB스타뱅킹
-            "com.kbstar.starpush", // KB스타알림
-            "com.wooribank.smart.npib", // 우리WON뱅킹
-        )
     }
 }
