@@ -1,0 +1,35 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:segye_world/services/transaction_parser.dart';
+
+// 형식은 실제 알림 화면을 따르고, 이름·계좌번호·잔액은 지어낸 값입니다.
+void main() {
+  final receivedAt = DateTime(2026, 11, 20, 9);
+
+  TransactionParseResult parse(String title, String body, {DateTime? at}) =>
+      TransactionParser.parse(
+          title: title, body: body, receivedAt: at ?? receivedAt);
+
+  void expectParsed(TransactionParseResult result,
+      TransactionDirection direction, int amount, DateTime time) {
+    expect(result.status, TransactionParseStatus.parsed);
+    expect(result.transaction!.direction, direction);
+    expect(result.transaction!.amount, amount);
+    expect(result.transaction!.time, time);
+  }
+
+  group('은행별 형식', () {
+    test('NH스마트알림 입금', () {
+      expectParsed(
+          parse('NH스마트알림',
+              '농협 입금25,000원 08/24 20:27 301-****-1234-** 홍길동 잔액130,000원'),
+          TransactionDirection.income, 25000, DateTime(2026, 8, 24, 20, 27));
+    });
+
+    test('NH뱅킹 입금: 제목의 "입출금"을 출금으로 읽지 않는다', () {
+      expectParsed(
+          parse('입출금 알림',
+              '농협 입금60,000원\n08/29 03:55 301-****-1234-** 홍길동 잔액 90,000원'),
+          TransactionDirection.income, 60000, DateTime(2026, 8, 29, 3, 55));
+    });
+  });
+}
