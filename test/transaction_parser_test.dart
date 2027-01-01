@@ -107,5 +107,10 @@ void main() {
           at: DateTime(2027, 1, 1, 0, 1));
       expect(result.transaction!.time, DateTime(2026, 12, 31, 23, 59));
     });
+
+    test('시각이 없거나 잘못되면 도착한 시각을 쓴다', () {
+      expect(parse('입금', '5,000원').transaction!.time, receivedAt);
+      expect(parse('입금', '5,000원 13/45 20:27').transaction!.time, receivedAt);
+    });
   });
 }
