@@ -89,6 +89,11 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
     await _runCollectingAction(() async {
       await BankNotificationService.setEnabled(enabled);
       await _loadStatus();
+      if (enabled && _collecting?.alertAllowed == false) {
+        // 거부해도 수집은 계속합니다. 팝업이 뜨지 않는다는 안내만 카드에 남습니다.
+        await NotificationService.instance.requestPermission();
+        await _loadStatus();
+      }
       if (enabled && _collecting?.accessGranted == false) {
         await BankNotificationService.openSettings();
       }
