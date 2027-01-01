@@ -49,3 +49,43 @@ class TransactionParseResult {
       : status = TransactionParseStatus.unrecognized,
         transaction = null;
 }
+
+class TransactionParser {
+  static const _number = r'(\d{1,3}(?:,\d{3})+|\d+)';
+
+  static final _balance = RegExp(r'잔액\s*[\d,]*\s*원?');
+
+  // "입출금 알림" 같은 제목의 "출금"은 거래 방향이 아닙니다.
+  static final _direction = RegExp(r'입금|(?<!입)출금');
+
+  static final _amountAfterDirection =
+      RegExp('(?:입금|(?<!입)출금)\\]?\\s*$_number\\s*원');
+  static final _amountWithWon = RegExp('(?<![\\d,])$_number\\s*원');
+
+  /// [receivedAt]은 알림이 도착한 시각입니다.
+  static TransactionParseResult parse({
+    required String title,
+    required String body,
+    required DateTime receivedAt,
+  }) {
+    final text = '$title\n$body'.replaceAll(_balance, ' ');
+
+    final directions = _direction.allMatches(text).map((m) => m[0]).toSet();
+    final amountMatch = _amountAfterDirection.firstMatch(text) ??
+        _amountWithWon.firstMatch(text);
+    final amount = int.tryParse(amountMatch?[1]?.replaceAll(',', '') ?? '');
+    if (directions.length != 1 || amount == null || amount <= 0) {
+      return const TransactionParseResult.unrecognized();
+    }
+
+    final direction = directions.single == '입금'
+        ? TransactionDirection.income
+        : TransactionDirection.expense;
+
+    return TransactionParseResult.parsed(ParsedTransaction(
+      direction: direction,
+      amount: amount,
+      time: receivedAt,
+    ));
+  }
+}
