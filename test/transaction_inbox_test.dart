@@ -169,7 +169,7 @@ void main() {
     await tapText(tester, '확인하기');
     await tapText(tester, '확인하고 등록하기');
     expect(find.text('확인할 거래 1건'), findsOneWidget);
-    expect(await PendingTransactionStore.load(), [_income]);
+    expect((await PendingTransactionStore.load()).single.transaction, _income);
   });
 
   testWidgets('이미 등록된 거래 같으면 한 번 더 묻는다', (tester) async {
