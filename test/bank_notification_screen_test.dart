@@ -153,4 +153,34 @@ void main() {
     expect(channel.enabled, isTrue);
     expect(channel.calls, isNot(contains('openSettings')));
   });
+
+  testWidgets('끄면 바로 수집을 멈추고 이미 모인 거래는 남긴다', (tester) async {
+    channel
+      ..enabled = true
+      ..accessGranted = true
+      ..items = [_collected];
+    await pump(tester, const TransactionInboxScreen());
+    await tapSwitch(tester);
+
+    expect(channel.enabled, isFalse);
+    expect(find.text('확인할 거래 1건'), findsOneWidget);
+  });
+
+  testWidgets('켜지 못하면 꺼진 채로 두고 알려 준다', (tester) async {
+    channel.failing.add('setEnabled');
+    await pump(tester, const TransactionInboxScreen());
+    await tapSwitch(tester);
+    await tapText(tester, '동의하고 켜기');
+
+    expect(switchValue(tester), isFalse);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('지원하지 않는 기기에서는 자동 수집 카드를 숨긴다', (tester) async {
+    BankNotificationService.debugSupported = false;
+    await pump(tester, const TransactionInboxScreen());
+
+    expect(find.text('은행 앱 알림 자동 수집'), findsNothing);
+    expect(find.text('문자 붙여넣기'), findsOneWidget);
+  });
 }
