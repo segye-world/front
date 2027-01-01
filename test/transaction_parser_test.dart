@@ -100,4 +100,12 @@ void main() {
       }
     });
   });
+
+  group('거래 시각', () {
+    test('새해에 도착한 지난해 거래는 지난해로 둔다', () {
+      final result = parse('입금', '5,000원 12.31 23:59',
+          at: DateTime(2027, 1, 1, 0, 1));
+      expect(result.transaction!.time, DateTime(2026, 12, 31, 23, 59));
+    });
+  });
 }
