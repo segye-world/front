@@ -54,6 +54,7 @@ class TransactionParser {
   static const _number = r'(\d{1,3}(?:,\d{3})+|\d+)';
 
   static final _notTransaction = RegExp(r'인증번호|\(광고\)|예정');
+  static final _cancelled = RegExp(r'취소');
   static final _balance = RegExp(r'잔액\s*[\d,]*\s*원?');
 
   // "입출금 알림" 같은 제목의 "출금"은 거래 방향이 아닙니다.
@@ -78,6 +79,10 @@ class TransactionParser {
     final text = '$title\n$body'.replaceAll(_balance, ' ');
     if (_notTransaction.hasMatch(text)) {
       return const TransactionParseResult.ignored();
+    }
+    // 취소를 새 거래로 등록하면 두 번 계산되므로 사용자에게 맡깁니다.
+    if (_cancelled.hasMatch(text)) {
+      return const TransactionParseResult.unrecognized();
     }
 
     final directions = _direction.allMatches(text).map((m) => m[0]).toSet();
