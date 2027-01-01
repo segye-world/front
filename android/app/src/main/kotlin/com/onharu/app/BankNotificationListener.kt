@@ -19,15 +19,15 @@ class BankNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         // 금융사 앱이 아니면 제목과 본문을 꺼내지 않는다.
-        if (FinanceApps.nameOf(sbn.packageName) == null) return
+        val source = FinanceApps.nameOf(sbn.packageName) ?: return
         try {
-            if (store.isEnabled) collect(sbn)
+            if (store.isEnabled) collect(sbn, source)
         } catch (_: Exception) {
             // 알림 내용이 로그에 남지 않도록 버린다.
         }
     }
 
-    private fun collect(sbn: StatusBarNotification) {
+    private fun collect(sbn: StatusBarNotification, source: String) {
         val notification = sbn.notification
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
@@ -40,7 +40,7 @@ class BankNotificationListener : NotificationListenerService() {
 
         val postedAt = LocalDateTime.ofInstant(Instant.ofEpochMilli(sbn.postTime), ZoneId.systemDefault())
             .truncatedTo(ChronoUnit.SECONDS)
-        BankNotificationParser.parse(title, body, postedAt)?.let(store::add)
+        BankNotificationParser.parse(title, body, postedAt)?.let { store.add(it, source) }
         handled[sbn.key] = content
     }
 
