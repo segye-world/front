@@ -31,6 +31,11 @@ class PendingTransactionStore {
     return true;
   }
 
+  static Future<void> remove(ParsedTransaction transaction) async {
+    final items = await load();
+    await _save(items..remove(transaction));
+  }
+
   static Future<void> _save(List<ParsedTransaction> items) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
