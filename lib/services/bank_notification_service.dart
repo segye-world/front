@@ -15,12 +15,16 @@ class BankNotificationStatus {
   /// 기기 설정에서 알림 접근을 허용했는지.
   final bool accessGranted;
 
+  /// 온하루가 모인 내역을 알림으로 알릴 수 있는지.
+  final bool alertAllowed;
+
   /// 알림을 읽는 앱의 이름. 은행, 카드 같은 종류별로 묶습니다.
   final Map<String, List<String>> apps;
 
   const BankNotificationStatus({
     required this.enabled,
     required this.accessGranted,
+    required this.alertAllowed,
     required this.apps,
   });
 }
@@ -48,6 +52,7 @@ class BankNotificationService {
     return BankNotificationStatus(
       enabled: status!['enabled'] as bool,
       accessGranted: status['accessGranted'] as bool,
+      alertAllowed: status['alertAllowed'] as bool,
       apps: (status['apps'] as Map).map(
         (group, names) => MapEntry(group as String, (names as List).cast<String>()),
       ),
@@ -60,6 +65,22 @@ class BankNotificationService {
   /// 알림 접근을 허용하는 기기 설정 화면을 엽니다.
   static Future<void> openSettings() =>
       _channel.invokeMethod<void>('openSettings');
+
+  /// 모인 내역을 알리는 팝업 알림을 눌러 앱을 열었는지. 한 번만 true 입니다.
+  static Future<bool> takeOpenRequest() async {
+    if (!isSupported) return false;
+    return await _channel.invokeMethod<bool>('takeOpenRequest') ?? false;
+  }
+
+  /// 모인 내역을 화면에서 보여 준 뒤 팝업 알림을 지웁니다.
+  static Future<void> dismissAlert() async {
+    if (!isSupported) return;
+    try {
+      await _channel.invokeMethod<void>('dismissAlert');
+    } on PlatformException catch (e) {
+      debugPrint('[BankNotification] 팝업 알림을 지우지 못했습니다: ${e.code}');
+    }
+  }
 
   /// 모인 거래를 확인 대기 목록으로 옮깁니다. 실패하면 다음에 다시 옮깁니다.
   static Future<void> collect() async {

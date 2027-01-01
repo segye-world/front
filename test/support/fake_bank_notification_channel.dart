@@ -9,6 +9,8 @@ class FakeBankNotificationChannel {
   bool enabled = false;
   bool accessGranted = false;
   List<Map<String, Object>> items = [];
+  bool alertAllowed = true;
+  bool openRequested = false;
   final calls = <String>[];
 
   /// 여기 있는 이름의 호출은 오류로 답합니다.
@@ -36,6 +38,7 @@ class FakeBankNotificationChannel {
         return {
           'enabled': enabled,
           'accessGranted': accessGranted,
+          'alertAllowed': alertAllowed,
           'apps': {
             '은행': ['카카오뱅크', 'KB스타뱅킹'],
             '카드': ['KB Pay'],
@@ -43,6 +46,10 @@ class FakeBankNotificationChannel {
         };
       case 'setEnabled':
         enabled = call.arguments as bool;
+      case 'takeOpenRequest':
+        final requested = openRequested;
+        openRequested = false;
+        return requested;
       case 'read':
         return items;
       case 'remove':
