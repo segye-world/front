@@ -16,7 +16,7 @@ object BankNotificationParser {
     private const val DIRECTION = """(?:입금|(?<!입)출금)"""
 
     private val notTransaction = Regex("""인증번호|\(광고\)|예정|거절|실패|한도\s*초과""")
-    private val balance = Regex("""잔액\s*[\d,]*\s*원?""")
+    private val balance = Regex("""(?:잔액|누적(?:\s*(?:이용)?\s*금액)?)\s*[\d,]*\s*원?""")
     private val direction = Regex("""입금|(?<!입)출금""")
     private val payment = Regex("""승인|결제""")
     private val amountAfterDirection = Regex("""$DIRECTION\]?\s*$NUMBER\s*원""")

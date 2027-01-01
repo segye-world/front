@@ -56,7 +56,8 @@ class TransactionParser {
   static final _notTransaction =
       RegExp(r'인증번호|\(광고\)|예정|거절|실패|한도\s*초과');
   static final _cancelled = RegExp(r'취소');
-  static final _balance = RegExp(r'잔액\s*[\d,]*\s*원?');
+  // 이번 거래 금액이 아닌 계좌 잔액과 카드 누적 이용 금액.
+  static final _balance = RegExp(r'(?:잔액|누적(?:\s*(?:이용)?\s*금액)?)\s*[\d,]*\s*원?');
 
   // "입출금 알림" 같은 제목의 "출금"은 거래 방향이 아닙니다.
   static final _direction = RegExp(r'입금|(?<!입)출금');
