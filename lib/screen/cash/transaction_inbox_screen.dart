@@ -53,6 +53,12 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
                   Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
                   const SizedBox(height: 10),
                   if (items.isEmpty) const _EmptyItems(),
+                  for (final item in items) ...[
+                    _PendingCard(
+                      item: item,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                 ],
               ),
       ),
@@ -105,3 +111,58 @@ class _EmptyItems extends StatelessWidget {
     );
   }
 }
+
+class _PendingCard extends StatelessWidget {
+  final ParsedTransaction item;
+
+  const _PendingCard({
+    required this.item,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isExpense = item.direction == TransactionDirection.expense;
+    final time = item.time;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.cardBorder),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                isExpense ? '지출' : '수입',
+                style: AppTextStyles.label.copyWith(
+                  color: isExpense ? AppColors.expense : AppColors.income,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${time.month}월 ${time.day}일 ${_twoDigits(time.hour)}:${_twoDigits(time.minute)}',
+                style: AppTextStyles.caption,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${_withCommas(item.amount)}원',
+            style: AppTextStyles.amount.copyWith(
+              color: isExpense ? AppColors.expense : AppColors.income,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _twoDigits(int value) => value.toString().padLeft(2, '0');
+
+String _withCommas(int value) => value
+    .toString()
+    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
