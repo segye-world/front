@@ -152,4 +152,21 @@ void main() {
     });
     expect(find.text('확인할 거래 0건'), findsOneWidget);
   });
+
+  testWidgets('확인 팝업을 닫거나 저장에 실패하면 목록에 남는다', (tester) async {
+    await PendingTransactionStore.add(_income);
+    await pump(tester, const TransactionInboxScreen());
+
+    await tapText(tester, '확인하기');
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(server.saved, isEmpty);
+    expect(find.text('확인할 거래 1건'), findsOneWidget);
+
+    server.failSave = true;
+    await tapText(tester, '확인하기');
+    await tapText(tester, '확인하고 등록하기');
+    expect(find.text('확인할 거래 1건'), findsOneWidget);
+    expect(await PendingTransactionStore.load(), [_income]);
+  });
 }
