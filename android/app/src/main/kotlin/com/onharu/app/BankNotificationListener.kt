@@ -13,8 +13,8 @@ class BankNotificationListener : NotificationListenerService() {
     private val store by lazy { BankTransactionStore(this) }
 
     // 앱이 같은 알림을 다시 띄워도 한 번만 모은다. 원문을 남기지 않도록 메모리에만 둔다.
-    private val handled = object : LinkedHashMap<String, Int>() {
-        override fun removeEldestEntry(eldest: Map.Entry<String, Int>) = size > MAX_HANDLED
+    private val handled = object : LinkedHashMap<Any, Unit>() {
+        override fun removeEldestEntry(eldest: Map.Entry<Any, Unit>) = size > MAX_HANDLED
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -35,13 +35,18 @@ class BankNotificationListener : NotificationListenerService() {
         val body = (notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: notification.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
 
-        val content = "$title\n$body".hashCode()
-        if (handled[sbn.key] == content) return
+        val receivedAt = LocalDateTime.ofInstant(
+            Instant.ofEpochMilli(notification.`when`.takeIf { it > 0 } ?: sbn.postTime),
+            ZoneId.systemDefault(),
+        ).truncatedTo(ChronoUnit.SECONDS)
+        val transaction = BankNotificationParser.parse(title, body, receivedAt) ?: return
 
-        val postedAt = LocalDateTime.ofInstant(Instant.ofEpochMilli(sbn.postTime), ZoneId.systemDefault())
-            .truncatedTo(ChronoUnit.SECONDS)
-        BankNotificationParser.parse(title, body, postedAt)?.let { store.add(it, source) }
-        handled[sbn.key] = content
+        // 내용이 같아도 시각이 다르면 다른 거래다. 같은 알림을 다시 만들면 when 이 바뀌므로 본문의 시각을 먼저 본다.
+        val time: Any = transaction.time.takeIf { it != receivedAt } ?: notification.`when`
+        val id = Triple(sbn.key, "$title\n$body".hashCode(), time)
+        if (id in handled) return
+        store.add(transaction, source)
+        handled[id] = Unit
     }
 
     private companion object {
