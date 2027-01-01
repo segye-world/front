@@ -60,6 +60,9 @@ class TransactionParser {
   // "입출금 알림" 같은 제목의 "출금"은 거래 방향이 아닙니다.
   static final _direction = RegExp(r'입금|(?<!입)출금');
 
+  // 카드·간편결제 알림에는 입금·출금이 없으므로 이 말로 지출임을 압니다.
+  static final _payment = RegExp(r'승인|결제');
+
   static final _amountAfterDirection =
       RegExp('(?:입금|(?<!입)출금)\\]?\\s*$_number\\s*원');
   static final _amountWithWon = RegExp('(?<![\\d,])$_number\\s*원');
@@ -90,6 +93,7 @@ class TransactionParser {
         _amountWithWon.firstMatch(text) ??
         _bareAmountAfterDirection.firstMatch(text);
     final amount = int.tryParse(amountMatch?[1]?.replaceAll(',', '') ?? '');
+    if (directions.isEmpty && _payment.hasMatch(text)) directions.add('출금');
     if (directions.length != 1 || amount == null || amount <= 0) {
       return const TransactionParseResult.unrecognized();
     }

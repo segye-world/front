@@ -18,6 +18,7 @@ object BankNotificationParser {
     private val notTransaction = Regex("""인증번호|\(광고\)|예정""")
     private val balance = Regex("""잔액\s*[\d,]*\s*원?""")
     private val direction = Regex("""입금|(?<!입)출금""")
+    private val payment = Regex("""승인|결제""")
     private val amountAfterDirection = Regex("""$DIRECTION\]?\s*$NUMBER\s*원""")
     private val amountWithWon = Regex("""(?<![\d,])$NUMBER\s*원""")
     private val bareAmountAfterDirection = Regex("""$DIRECTION\]?\s*$NUMBER(?=\s|$)""")
@@ -28,7 +29,9 @@ object BankNotificationParser {
         val text = "$title\n$body".replace(balance, " ")
         if (notTransaction.containsMatchIn(text) || "취소" in text) return null
 
-        val directions = direction.findAll(text).map { it.value }.toSet()
+        val directions = direction.findAll(text).map { it.value }.toMutableSet()
+        // 카드·간편결제 알림에는 입금·출금이 없으므로 승인·결제를 지출로 본다.
+        if (directions.isEmpty() && payment.containsMatchIn(text)) directions += "출금"
         val amount = (amountAfterDirection.find(text)
             ?: amountWithWon.find(text)
             ?: bareAmountAfterDirection.find(text))
