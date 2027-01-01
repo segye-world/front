@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+
+import '../../services/pending_transaction_store.dart';
+import '../../services/transaction_parser.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_icon_sizes.dart';
+import '../../theme/app_radius.dart';
+import '../../theme/app_text_styles.dart';
+import '../../widgets/template/app_top_bar.dart';
+import '../../widgets/template/bottom_nav_layout.dart';
+
+/// 문자·알림에서 읽은 거래를 사용자가 확인하고 등록하는 화면.
+///
+/// 읽은 거래는 대기 목록에만 쌓입니다. 사용자가 한 건씩 열어 내용을 확인하고
+/// 등록 버튼을 눌러야 가계부에 저장됩니다.
+class TransactionInboxScreen extends StatefulWidget {
+  const TransactionInboxScreen({super.key});
+
+  @override
+  State<TransactionInboxScreen> createState() => _TransactionInboxScreenState();
+}
+
+class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
+  List<ParsedTransaction>? _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadItems();
+  }
+
+  Future<void> _loadItems() async {
+    final items = await PendingTransactionStore.load();
+    if (mounted) setState(() => _items = items);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items;
+    return Scaffold(
+      // 하단 바가 본문 위에 떠 있도록 본문을 바 뒤까지 늘립니다.
+      extendBody: true,
+      backgroundColor: AppColors.background,
+      appBar: const AppTopBar(title: '문자·알림 등록'),
+      body: SafeArea(
+        child: items == null
+            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                children: [
+                  const _Notice(),
+                  const SizedBox(height: 14),
+                  Text('확인할 거래 ${items.length}건', style: AppTextStyles.subtitle),
+                  const SizedBox(height: 10),
+                  if (items.isEmpty) const _EmptyItems(),
+                ],
+              ),
+      ),
+      bottomNavigationBar: const AppBottomNavBar(currentItem: AppNavItem.cash),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.verified_user_outlined,
+              size: AppIconSize.inline, color: AppColors.primary),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '확인하고 등록한 거래만 가계부에 저장됩니다.\n문자 원문은 저장하지 않습니다.',
+              style: AppTextStyles.caption,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyItems extends StatelessWidget {
+  const _EmptyItems();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 40),
+      child: Text(
+        '확인할 거래가 없습니다.\n은행에서 받은 입출금 문자를 붙여넣어 보세요.',
+        textAlign: TextAlign.center,
+        style: AppTextStyles.caption,
+      ),
+    );
+  }
+}
