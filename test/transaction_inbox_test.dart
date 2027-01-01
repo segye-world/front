@@ -253,6 +253,16 @@ void main() {
     expect(find.byType(TransactionInboxScreen), findsOneWidget);
   });
 
+  testWidgets('직접 입력한 내역은 importKey 없이 등록한다', (tester) async {
+    await pump(tester, const TransactionInboxScreen());
+    await paste(tester, '안녕하세요');
+    await tapText(tester, '직접 입력');
+    await tester.enterText(find.byType(TextField).first, '5000');
+    await tapText(tester, '기록 저장하기');
+
+    expect(server.saved.single, isNot(contains('importKey')));
+  });
+
   test('로그아웃하면 대기 목록도 지운다', () async {
     await PendingTransactionStore.add(_expense);
     await TokenStorage(useSecureStorage: false).clearAll();
