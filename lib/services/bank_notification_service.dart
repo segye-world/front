@@ -7,7 +7,7 @@ import 'pending_transaction_store.dart';
 import 'task_queue.dart';
 import 'transaction_parser.dart';
 
-/// 은행 앱 알림 자동 수집 상태.
+/// 금융 앱 알림 자동 수집 상태.
 class BankNotificationStatus {
   /// 앱에서 자동 수집을 켰는지.
   final bool enabled;
@@ -25,7 +25,7 @@ class BankNotificationStatus {
   });
 }
 
-/// 은행 앱의 입출금 알림을 자동으로 모으는 기능. 안드로이드에서만 쓸 수 있습니다.
+/// 은행·카드·간편결제·증권 앱의 입출금과 결제 알림을 자동으로 모으는 기능. 안드로이드에서만 쓸 수 있습니다.
 ///
 /// 알림은 안드로이드 서비스가 읽습니다. 앱이 꺼져 있어도 모이며,
 /// 앱을 열면 [collect] 로 확인 대기 목록에 옮깁니다. 서버에는 보내지 않습니다.

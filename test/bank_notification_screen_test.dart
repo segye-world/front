@@ -231,7 +231,7 @@ void main() {
     BankNotificationService.debugSupported = false;
     await pump(tester, const TransactionInboxScreen());
 
-    expect(find.text('은행 앱 알림 자동 수집'), findsNothing);
+    expect(find.text('금융 앱 알림 자동 수집'), findsNothing);
     expect(find.text('문자 붙여넣기'), findsOneWidget);
   });
 }
