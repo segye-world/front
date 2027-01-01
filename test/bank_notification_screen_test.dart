@@ -59,6 +59,7 @@ const _collected = {
   'direction': 'expense',
   'amount': 60000,
   'time': '2026-08-29T03:55',
+  'source': 'KB Pay',
 };
 
 void main() {
@@ -183,11 +184,13 @@ void main() {
     channel.items = [_collected];
     await resume(tester);
     expect(find.text('확인할 거래 1건'), findsOneWidget);
+    expect(find.text('KB Pay'), findsOneWidget);
     expect(server.saved, isEmpty);
 
     await tapText(tester, '확인하기');
     await tapText(tester, '확인하고 등록하기');
     expect(server.saved.single['importKey'], 'a');
+    expect(server.saved.single.toString(), isNot(contains('KB Pay')));
     expect(find.text('확인할 거래 0건'), findsOneWidget);
   });
 
