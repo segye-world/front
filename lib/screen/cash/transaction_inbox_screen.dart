@@ -29,7 +29,7 @@ class TransactionInboxScreen extends StatefulWidget {
 }
 
 class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
-  List<ParsedTransaction>? _items;
+  List<PendingTransaction>? _items;
   bool _isBusy = false;
 
   @override
@@ -76,7 +76,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
   }
 
   /// 입력 팝업에서 확인을 마친 내용만 저장합니다. [item] 이 null 이면 빈 팝업으로 직접 입력합니다.
-  Future<void> _register(ParsedTransaction? item) async {
+  Future<void> _register(PendingTransaction? item) async {
     if (_isBusy || !mounted) return;
     setState(() => _isBusy = true);
     try {
@@ -87,7 +87,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
         categories: categories,
         onManageCategories: () =>
             Navigator.of(context).pushNamed(Routes.myExpenseCategory),
-        detected: item,
+        detected: item?.transaction,
       );
       if (input == null || !mounted) return;
       if (await _isRecorded(input) && !await _confirmDuplicate()) return;
@@ -143,7 +143,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
     return confirmed == true && mounted;
   }
 
-  Future<void> _discard(ParsedTransaction item) async {
+  Future<void> _discard(PendingTransaction item) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AppDialog(
@@ -185,9 +185,10 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
                   if (items.isEmpty) const _EmptyItems(),
                   for (final item in items) ...[
                     _PendingCard(
-                      item: item,
+                      item: item.transaction,
                       maybeOwnTransfer: items.any((other) =>
-                          TransactionParser.looksLikeOwnTransfer(item, other)),
+                          TransactionParser.looksLikeOwnTransfer(
+                              item.transaction, other.transaction)),
                       onRegister: _isBusy ? null : () => _register(item),
                       onDiscard: _isBusy ? null : () => _discard(item),
                     ),
