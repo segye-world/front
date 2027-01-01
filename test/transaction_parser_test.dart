@@ -74,5 +74,15 @@ void main() {
               .status,
           TransactionParseStatus.ignored);
     });
+
+    test('인증번호, 광고, 예정 안내는 버린다', () {
+      for (final body in [
+        '인증번호 123456을 입력해 주세요',
+        '(광고) 지금 입금하면 5,000원 혜택',
+        '11/25 카드대금 100,000원 출금 예정',
+      ]) {
+        expect(parse('안내', body).status, TransactionParseStatus.ignored);
+      }
+    });
   });
 }
