@@ -32,6 +32,7 @@ class AccountRecordApi {
   // 요청 형식: { categoryId, sourceCategoryId, amount, transactionTime, scheduleId, memo }
   // amount: 항상 양수 전송 (categoryType으로 수입/지출 구분)
   // sourceCategoryId: 지출이 빠져나간 수입원(=지출 수단) 카테고리 id. 지출에만 필요하다.
+  // importKey: 같은 등록 요청인지 서버가 구분하는 값. 같은 값으로 다시 보내면 한 번만 저장된다.
   static Future<AccountRecordModel> create({
     required int amount,
     required int categoryId,
@@ -39,6 +40,7 @@ class AccountRecordApi {
     int? sourceCategoryId,
     required DateTime transactionTime,
     String? memo,
+    String? importKey,
   }) async {
     final response = await ApiClient.post('/api/v1/account-records', {
       'categoryId': categoryId,
@@ -47,6 +49,7 @@ class AccountRecordApi {
       'transactionTime': _isoLocal(transactionTime),
       if (scheduleId != null) 'scheduleId': scheduleId,
       if (memo != null && memo.isNotEmpty) 'memo': memo,
+      if (importKey != null) 'importKey': importKey,
     });
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw Exception('가계부 기록 생성 실패');
