@@ -21,18 +21,19 @@ class BankTransactionStore(context: Context) {
             check(preferences.edit().putBoolean(KEY_ENABLED, value).commit())
         }
 
-    fun add(transaction: BankTransaction) = synchronized(lock) {
+    fun add(transaction: BankTransaction, source: String) = synchronized(lock) {
         if (!isEnabled) return@synchronized
         val item = JSONObject()
             .put("id", newId())
             .put("direction", transaction.direction)
             .put("amount", transaction.amount)
             .put("time", transaction.time.toString())
+            .put("source", source)
         save((items() + item).takeLast(MAX_ITEMS))
     }
 
     fun read(): List<Map<String, Any>> = synchronized(lock) {
-        items().map { item -> FIELDS.associateWith { item.get(it) } }
+        items().map { item -> FIELDS.filter(item::has).associateWith { item.get(it) } }
     }
 
     fun remove(ids: Collection<String>) = synchronized(lock) {
@@ -58,7 +59,7 @@ class BankTransactionStore(context: Context) {
 
     private companion object {
         val lock = Any()
-        val FIELDS = listOf("id", "direction", "amount", "time")
+        val FIELDS = listOf("id", "direction", "amount", "time", "source")
         const val KEY_ENABLED = "enabled"
         const val KEY_ITEMS = "items"
 
