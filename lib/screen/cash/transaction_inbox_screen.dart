@@ -139,6 +139,22 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
     return confirmed == true && mounted;
   }
 
+  Future<void> _discard(ParsedTransaction item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AppDialog(
+        title: '목록에서 지우기',
+        content: const Text('이 거래를 가계부에 등록하지 않고 지울까요?'),
+        confirmLabel: '지우기',
+        confirmColor: AppColors.expenseAccent,
+        onConfirm: () => Navigator.pop(ctx, true),
+      ),
+    );
+    if (confirmed != true) return;
+    await PendingTransactionStore.remove(item);
+    await _loadItems();
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
@@ -167,6 +183,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
                     _PendingCard(
                       item: item,
                       onRegister: _isBusy ? null : () => _register(item),
+                      onDiscard: _isBusy ? null : () => _discard(item),
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -226,10 +243,12 @@ class _EmptyItems extends StatelessWidget {
 class _PendingCard extends StatelessWidget {
   final ParsedTransaction item;
   final VoidCallback? onRegister;
+  final VoidCallback? onDiscard;
 
   const _PendingCard({
     required this.item,
     required this.onRegister,
+    required this.onDiscard,
   });
 
   @override
@@ -271,6 +290,16 @@ class _PendingCard extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: onDiscard,
+                    child: const Text('지우기'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: AppPrimaryButton(label: '확인하기', onPressed: onRegister),
               ),
