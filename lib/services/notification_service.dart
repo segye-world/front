@@ -61,8 +61,6 @@ class NotificationService {
   bool _rerun = false;
   // 마지막 재계산이 정확한 알람으로 걸었는지. 아직 재계산하지 않았으면 null 입니다.
   bool? _syncedExact;
-  // 예약 요청이 기기에 닿기 전에 시작된 재계산도 테스트 알림을 남기게 합니다.
-  bool _testRequested = false;
   // 로그아웃 시 올라갑니다. 진행 중이던 동기화가 로그아웃 뒤에 알림을 다시 걸지 못하게 막습니다.
   int _generation = 0;
 
@@ -151,7 +149,6 @@ class NotificationService {
     if (!kDebugMode || !_ready) return null;
     // 돌고 있는 재계산은 이미 전체 삭제를 정했을 수 있어 끝난 뒤에 겁니다.
     await _running;
-    _testRequested = true;
     final at = DateTime.now().add(_testDelay);
     await _schedule(
       id: _testId,
@@ -223,7 +220,6 @@ class NotificationService {
   /// 로그아웃·회원 탈퇴 시 예약된 알림을 모두 지웁니다.
   Future<void> clear() async {
     _loggedIn = false;
-    _testRequested = false;
     _syncedExact = null;
     _generation++;
     _debounce?.cancel();
@@ -299,14 +295,14 @@ class NotificationService {
     }
   }
 
-  /// 재계산 전에 이전 알림을 지웁니다. 디버그 빌드에서 걸어 둔 테스트 알림은 남깁니다.
+  /// 재계산 전에 이전 할 일 알림을 지웁니다. 테스트 알림과 모인 내역을 알리는 팝업 알림은 남깁니다.
   Future<void> _cancelForSync() async {
-    if (!kDebugMode) return _plugin.cancelAll();
     final ids = {
       for (final r in await _plugin.pendingNotificationRequests()) r.id,
-      for (final n in await _plugin.getActiveNotifications()) ?n.id,
+      // 팝업 알림은 안드로이드 쪽에서 tag 를 붙여 띄웁니다.
+      for (final n in await _plugin.getActiveNotifications())
+        if (n.tag == null) ?n.id,
     };
-    if (!_testRequested && !ids.contains(_testId)) return _plugin.cancelAll();
     for (final id in ids) {
       if (id != _testId) await _plugin.cancel(id: id);
     }
