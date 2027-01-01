@@ -61,6 +61,9 @@ class TransactionParser {
   static final _amountAfterDirection =
       RegExp('(?:입금|(?<!입)출금)\\]?\\s*$_number\\s*원');
   static final _amountWithWon = RegExp('(?<![\\d,])$_number\\s*원');
+  // 국민은행처럼 "원" 없이 "입금 50,000"으로 오는 경우. 날짜와 계좌번호는 제외합니다.
+  static final _bareAmountAfterDirection =
+      RegExp('(?:입금|(?<!입)출금)\\]?\\s*$_number(?=\\s|\$)');
 
   /// [receivedAt]은 알림이 도착한 시각입니다.
   static TransactionParseResult parse({
@@ -72,7 +75,8 @@ class TransactionParser {
 
     final directions = _direction.allMatches(text).map((m) => m[0]).toSet();
     final amountMatch = _amountAfterDirection.firstMatch(text) ??
-        _amountWithWon.firstMatch(text);
+        _amountWithWon.firstMatch(text) ??
+        _bareAmountAfterDirection.firstMatch(text);
     final amount = int.tryParse(amountMatch?[1]?.replaceAll(',', '') ?? '');
     if (directions.length != 1 || amount == null || amount <= 0) {
       return const TransactionParseResult.unrecognized();
