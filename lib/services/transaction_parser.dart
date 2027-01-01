@@ -108,6 +108,12 @@ class TransactionParser {
     ));
   }
 
+  /// 내 계좌끼리 옮긴 돈으로 보이는지 확인합니다. 확정하지 않고 확인 화면에서 물어볼 때 씁니다.
+  static bool looksLikeOwnTransfer(ParsedTransaction a, ParsedTransaction b) =>
+      a.direction != b.direction &&
+      a.amount == b.amount &&
+      a.time.difference(b.time).abs() <= const Duration(minutes: 3);
+
   static DateTime _timeOf(String text, DateTime receivedAt) {
     final match = _dateTime.firstMatch(text);
     if (match == null) return receivedAt;
