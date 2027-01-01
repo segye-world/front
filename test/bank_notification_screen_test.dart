@@ -1,0 +1,131 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:segye_world/api/api_client.dart';
+import 'package:segye_world/screen/cash/cash_detail__screen.dart';
+import 'package:segye_world/screen/cash/transaction_inbox_screen.dart';
+import 'package:segye_world/services/bank_notification_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_bank_notification_channel.dart';
+
+class _FakeServer implements HttpClientAdapter {
+  final saved = <Map<String, dynamic>>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final path = options.uri.path;
+    Object? data = <Object>[];
+    if (options.method == 'POST') {
+      saved.add(options.data as Map<String, dynamic>);
+      data = {
+        'id': 7,
+        'categoryId': 1,
+        'categoryName': '식비',
+        'categoryType': 'EXPENSE',
+        'amount': 60000,
+        'transactionTime': '2026-08-29T03:55:00',
+      };
+    } else if (path == '/api/v1/categories') {
+      data = [
+        {'id': 1, 'name': '식비', 'type': 'EXPENSE'},
+        {'id': 2, 'name': '월급', 'type': 'INCOME'},
+      ];
+    } else if (path.startsWith('/api/v1/budgets')) {
+      data = null;
+    }
+    return ResponseBody.fromString(
+      jsonEncode({'data': data}),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+const _collected = {
+  'id': 'a',
+  'direction': 'expense',
+  'amount': 60000,
+  'time': '2026-08-29T03:55',
+};
+
+void main() {
+  final dio = ApiClient.instance.dio;
+  late HttpClientAdapter originalAdapter;
+  late List<Interceptor> originalInterceptors;
+  late _FakeServer server;
+  late FakeBankNotificationChannel channel;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    originalAdapter = dio.httpClientAdapter;
+    server = _FakeServer();
+    dio.httpClientAdapter = server;
+    originalInterceptors = dio.interceptors.toList();
+    dio.interceptors.clear();
+    channel = FakeBankNotificationChannel()..install();
+  });
+
+  tearDown(() {
+    dio.httpClientAdapter = originalAdapter;
+    dio.interceptors
+      ..clear(keepImplyContentTypeInterceptor: false)
+      ..addAll(originalInterceptors);
+    channel.uninstall();
+  });
+
+  Future<void> pump(WidgetTester tester, Widget screen) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: screen));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> resume(WidgetTester tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSwitch(WidgetTester tester) async {
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+  }
+
+  bool switchValue(WidgetTester tester) =>
+      tester.widget<Switch>(find.byType(Switch)).value;
+
+  testWidgets('동의하기 전에는 켜지 않고, 취소하거나 바깥을 누르면 꺼진 채로 둔다', (tester) async {
+    await pump(tester, const TransactionInboxScreen());
+
+    await tapSwitch(tester);
+    expect(find.text('은행 앱 알림을 읽어도 될까요?'), findsOneWidget);
+    expect(channel.enabled, isFalse);
+    await tapText(tester, '취소');
+    expect(switchValue(tester), isFalse);
+
+    await tapSwitch(tester);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(switchValue(tester), isFalse);
+    expect(channel.calls, isNot(contains('setEnabled')));
+  });
+}
