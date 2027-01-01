@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'task_queue.dart';
 import 'transaction_parser.dart';
 
 /// 확인을 기다리는 거래 한 건.
@@ -27,6 +28,8 @@ class PendingTransactionStore {
   /// 로그아웃하면 다음 사용자에게 보이지 않도록 로그인 정보와 함께 지웁니다.
   static const storageKey = 'pending_transactions';
 
+  static final _writes = TaskQueue();
+
   /// 거래 시각이 최근인 순서로 돌려줍니다.
   static Future<List<PendingTransaction>> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -37,20 +40,21 @@ class PendingTransactionStore {
   }
 
   /// 같은 거래가 이미 있으면 넣지 않고 false 를 돌려줍니다.
-  static Future<bool> add(ParsedTransaction transaction) async {
-    final items = await load();
-    if (items.any((item) => item.transaction == transaction)) return false;
-    await _save([
-      ...items,
-      PendingTransaction(transaction: transaction, importKey: _newImportKey()),
-    ]);
-    return true;
-  }
+  static Future<bool> add(ParsedTransaction transaction) => _writes.run(() async {
+        final items = await load();
+        if (items.any((item) => item.transaction == transaction)) return false;
+        await _save([
+          ...items,
+          PendingTransaction(transaction: transaction, importKey: _newImportKey()),
+        ]);
+        return true;
+      });
 
-  static Future<void> remove(PendingTransaction pending) async {
-    final items = await load();
-    await _save(items..removeWhere((item) => item.importKey == pending.importKey));
-  }
+  static Future<void> remove(PendingTransaction pending) => _writes.run(() async {
+        final items = await load();
+        await _save(
+            items..removeWhere((item) => item.importKey == pending.importKey));
+      });
 
   static Future<void> _save(List<PendingTransaction> items) async {
     final prefs = await SharedPreferences.getInstance();
