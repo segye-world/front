@@ -99,6 +99,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
         scheduleId: input.scheduleId,
         transactionTime: input.transactionTime,
         memo: input.memo,
+        importKey: item?.importKey,
       );
       if (item != null) await PendingTransactionStore.remove(item);
       await _loadItems();
