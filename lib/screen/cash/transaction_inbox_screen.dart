@@ -257,6 +257,8 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
                         onChanged: _toggleCollecting,
                         onOpenSettings: () => _runCollectingAction(
                             BankNotificationService.openSettings),
+                        onOpenAlertSettings:
+                            NotificationService.instance.openSystemSettings,
                       ),
                       const SizedBox(height: 14),
                     ],
