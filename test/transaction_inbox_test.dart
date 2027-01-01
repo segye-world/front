@@ -263,6 +263,19 @@ void main() {
     expect(server.saved.single, isNot(contains('importKey')));
   });
 
+  test('importKey 는 거래 내용과 상관없이 정하고, 다시 불러와도 바뀌지 않는다', () async {
+    await PendingTransactionStore.add(_expense);
+    final first = (await PendingTransactionStore.load()).single;
+    expect((await PendingTransactionStore.load()).single.importKey, first.importKey);
+    expect(first.importKey, hasLength(32));
+
+    await PendingTransactionStore.remove(first);
+    await PendingTransactionStore.add(_expense);
+    final again = (await PendingTransactionStore.load()).single;
+    expect(again.transaction, first.transaction);
+    expect(again.importKey, isNot(first.importKey));
+  });
+
   test('로그아웃하면 대기 목록도 지운다', () async {
     await PendingTransactionStore.add(_expense);
     await TokenStorage(useSecureStorage: false).clearAll();
