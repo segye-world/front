@@ -133,4 +133,23 @@ void main() {
       expect(stored, isNot(contains(secret)));
     }
   });
+
+  testWidgets('확인 팝업에서 등록을 눌러야 저장되고 목록에서 빠진다', (tester) async {
+    await PendingTransactionStore.add(_expense);
+    await pump(tester, const TransactionInboxScreen());
+
+    await tapText(tester, '확인하기');
+    expect(find.text('60000'), findsOneWidget);
+    expect(find.text('03:55'), findsOneWidget);
+    expect(server.saved, isEmpty);
+
+    await tapText(tester, '확인하고 등록하기');
+    expect(server.saved.single, {
+      'categoryId': 1,
+      'amount': 60000,
+      'sourceCategoryId': 2,
+      'transactionTime': '2026-08-29T03:55:00',
+    });
+    expect(find.text('확인할 거래 0건'), findsOneWidget);
+  });
 }
