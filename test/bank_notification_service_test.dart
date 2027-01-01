@@ -57,4 +57,38 @@ void main() {
     expect(await pendingKeys(), ['a']);
     expect(channel.items, isEmpty);
   });
+
+  test('여러 화면이 동시에 가져오고 붙여넣어도 거래를 잃지 않는다', () async {
+    channel.items = [_collected('a'), _collected('b', amount: 5000)];
+    await Future.wait([
+      BankNotificationService.collect(),
+      PendingTransactionStore.add(ParsedTransaction(
+        direction: TransactionDirection.income,
+        amount: 300,
+        time: DateTime(2026, 8, 30),
+      )),
+      BankNotificationService.collect(),
+    ]);
+
+    final keys = await pendingKeys();
+    expect(keys, hasLength(3));
+    expect(keys, containsAll(['a', 'b']));
+  });
+
+  test('가져오지 못해도 기존 대기 목록은 그대로 쓴다', () async {
+    channel.items = [_collected('a')];
+    await BankNotificationService.collect();
+    channel.failing.add('read');
+    await BankNotificationService.collect();
+
+    expect(await pendingKeys(), ['a']);
+  });
+
+  test('지원하지 않는 기기에서는 기기 기능을 부르지 않는다', () async {
+    BankNotificationService.debugSupported = false;
+    await BankNotificationService.collect();
+    await BankNotificationService.clear();
+
+    expect(channel.calls, isEmpty);
+  });
 }
