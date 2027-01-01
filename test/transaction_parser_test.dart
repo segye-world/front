@@ -57,5 +57,12 @@ void main() {
               '홍길동님 11/15 20:27 123456-**-***789 김철수 FBS입금 30,000 잔액450,000'),
           TransactionDirection.income, 30000, DateTime(2026, 11, 15, 20, 27));
     });
+
+    test('우리WON뱅킹 입금', () {
+      expectParsed(
+          parse('우리WON뱅킹 입출금알림',
+              '[입금] 홍길동 40,000원 1002-***-***456계좌\n잔액 980,000원 10/04 18:30'),
+          TransactionDirection.income, 40000, DateTime(2026, 10, 4, 18, 30));
+    });
   });
 }
