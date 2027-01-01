@@ -21,8 +21,9 @@ class BankTransactionStore(context: Context) {
             check(preferences.edit().putInt(KEY_CONSENT, if (value) CONSENT_VERSION else 0).commit())
         }
 
-    fun add(transaction: BankTransaction, source: String) = synchronized(lock) {
-        if (!isEnabled) return@synchronized
+    /** 수집이 꺼져 있어 저장하지 않았으면 false 이다. */
+    fun add(transaction: BankTransaction, source: String): Boolean = synchronized(lock) {
+        if (!isEnabled) return@synchronized false
         val item = JSONObject()
             .put("id", newId())
             .put("direction", transaction.direction)
@@ -30,6 +31,7 @@ class BankTransactionStore(context: Context) {
             .put("time", transaction.time.toString())
             .put("source", source)
         save((items() + item).takeLast(MAX_ITEMS))
+        true
     }
 
     fun read(): List<Map<String, Any>> = synchronized(lock) {
