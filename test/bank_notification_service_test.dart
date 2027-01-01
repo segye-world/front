@@ -38,4 +38,23 @@ void main() {
     expect(item.transaction.time, DateTime(2026, 8, 29, 3, 55));
     expect(channel.items, isEmpty);
   });
+
+  test('기기에서 지우지 못해 다시 가져와도 한 번만 들어간다', () async {
+    channel.items = [_collected('a')];
+    channel.failing.add('remove');
+    await BankNotificationService.collect();
+    channel.failing.clear();
+    await BankNotificationService.collect();
+
+    expect(await pendingKeys(), ['a']);
+    expect(channel.items, isEmpty);
+  });
+
+  test('은행 앱 두 개가 같은 거래를 알려도 한 번만 들어간다', () async {
+    channel.items = [_collected('a'), _collected('b')];
+    await BankNotificationService.collect();
+
+    expect(await pendingKeys(), ['a']);
+    expect(channel.items, isEmpty);
+  });
 }
