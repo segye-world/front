@@ -186,4 +186,13 @@ void main() {
     await tapText(tester, '등록');
     expect(server.saved, hasLength(1));
   });
+
+  testWidgets('지우면 등록하지 않고 목록에서 뺀다', (tester) async {
+    await PendingTransactionStore.add(_expense);
+    await pump(tester, const TransactionInboxScreen());
+    await tapText(tester, '지우기');
+    await tapText(tester, '지우기');
+    expect(find.text('확인할 거래 0건'), findsOneWidget);
+    expect(server.saved, isEmpty);
+  });
 }
