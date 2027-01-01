@@ -33,7 +33,14 @@ class FakeBankNotificationChannel {
     }
     switch (call.method) {
       case 'status':
-        return {'enabled': enabled, 'accessGranted': accessGranted};
+        return {
+          'enabled': enabled,
+          'accessGranted': accessGranted,
+          'apps': {
+            '은행': ['카카오뱅크', 'KB스타뱅킹'],
+            '카드': ['KB Pay'],
+          },
+        };
       case 'setEnabled':
         enabled = call.arguments as bool;
       case 'read':
