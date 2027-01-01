@@ -38,5 +38,17 @@ void main() {
               '홍*동(1234) 08/29 03:55\n출금 60,000원 홍길동\n잔액 1,200,000원'),
           TransactionDirection.expense, 60000, DateTime(2026, 8, 29, 3, 55));
     });
+
+    test('신한 SOL: 이자 계산 기간을 거래 날짜로 읽지 않는다', () {
+      expectParsed(
+          parse('입금', '311원 03.18~06.16 입출금(0161)\n06.17 04:31'),
+          TransactionDirection.income, 311, DateTime(2026, 6, 17, 4, 31));
+    });
+
+    test('신한 SOL: 잔액을 금액으로 읽지 않는다', () {
+      expectParsed(
+          parse('입금', '50,000원 홍길동 입출금(0161)\n10.19 18:17 잔액 730,000원'),
+          TransactionDirection.income, 50000, DateTime(2026, 10, 19, 18, 17));
+    });
   });
 }
