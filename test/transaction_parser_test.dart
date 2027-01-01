@@ -31,5 +31,12 @@ void main() {
               '농협 입금60,000원\n08/29 03:55 301-****-1234-** 홍길동 잔액 90,000원'),
           TransactionDirection.income, 60000, DateTime(2026, 8, 29, 3, 55));
     });
+
+    test('카카오뱅크 출금', () {
+      expectParsed(
+          parse('입출금내역 안내',
+              '홍*동(1234) 08/29 03:55\n출금 60,000원 홍길동\n잔액 1,200,000원'),
+          TransactionDirection.expense, 60000, DateTime(2026, 8, 29, 3, 55));
+    });
   });
 }
