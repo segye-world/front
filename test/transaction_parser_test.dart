@@ -50,5 +50,12 @@ void main() {
           parse('입금', '50,000원 홍길동 입출금(0161)\n10.19 18:17 잔액 730,000원'),
           TransactionDirection.income, 50000, DateTime(2026, 10, 19, 18, 17));
     });
+
+    test('KB국민은행: 금액에 "원"이 없어도 읽는다', () {
+      expectParsed(
+          parse('입출금통지 안내',
+              '홍길동님 11/15 20:27 123456-**-***789 김철수 FBS입금 30,000 잔액450,000'),
+          TransactionDirection.income, 30000, DateTime(2026, 11, 15, 20, 27));
+    });
   });
 }
