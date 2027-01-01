@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/account_record_model.dart';
 import '../../routes/routes.dart';
 import '../../services/account_record_api.dart';
+import '../../services/bank_notification_service.dart';
 import '../../services/category_api.dart';
 import '../../services/pending_transaction_store.dart';
 import '../../services/transaction_parser.dart';
@@ -28,14 +29,33 @@ class TransactionInboxScreen extends StatefulWidget {
   State<TransactionInboxScreen> createState() => _TransactionInboxScreenState();
 }
 
-class _TransactionInboxScreenState extends State<TransactionInboxScreen> {
+class _TransactionInboxScreenState extends State<TransactionInboxScreen>
+    with WidgetsBindingObserver {
   List<PendingTransaction>? _items;
   bool _isBusy = false;
 
   @override
   void initState() {
     super.initState();
-    _loadItems();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  /// 그동안 은행 알림에서 모인 거래를 가져와 목록을 다시 보여 줍니다.
+  Future<void> _refresh() async {
+    await BankNotificationService.collect();
+    await _loadItems();
   }
 
   Future<void> _loadItems() async {
