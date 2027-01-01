@@ -65,7 +65,10 @@ class TransactionParser {
   static final _bareAmountAfterDirection =
       RegExp('(?:입금|(?<!입)출금)\\]?\\s*$_number(?=\\s|\$)');
 
-  /// [receivedAt]은 알림이 도착한 시각입니다.
+  static final _dateTime =
+      RegExp(r'(?<!\d)(?:(\d{4})[./])?(\d{1,2})[./](\d{1,2})\s+(\d{1,2}):(\d{2})');
+
+  /// [receivedAt]은 알림이 도착한 시각입니다. 원문에 없는 연도를 정하는 데 씁니다.
   static TransactionParseResult parse({
     required String title,
     required String body,
@@ -89,7 +92,23 @@ class TransactionParser {
     return TransactionParseResult.parsed(ParsedTransaction(
       direction: direction,
       amount: amount,
-      time: receivedAt,
+      time: _timeOf(text, receivedAt),
     ));
+  }
+
+  static DateTime _timeOf(String text, DateTime receivedAt) {
+    final match = _dateTime.firstMatch(text);
+    if (match == null) return receivedAt;
+
+    final month = int.parse(match[2]!);
+    final day = int.parse(match[3]!);
+    final hour = int.parse(match[4]!);
+    final minute = int.parse(match[5]!);
+    final writtenYear = match[1] == null ? null : int.parse(match[1]!);
+
+    final time = DateTime(writtenYear ?? receivedAt.year, month, day, hour, minute);
+    final valid = time.month == month && time.day == day &&
+        time.hour == hour && time.minute == minute;
+    return valid ? time : receivedAt;
   }
 }
