@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:segye_world/api/api_client.dart';
 import 'package:segye_world/routes/app_router.dart';
+import 'package:segye_world/screen/cash/cash_detail__screen.dart';
 import 'package:segye_world/screen/cash/transaction_inbox_screen.dart';
 import 'package:segye_world/services/pending_transaction_store.dart';
 import 'package:segye_world/services/transaction_parser.dart';
@@ -217,5 +218,12 @@ void main() {
     await paste(tester, '농협 입금25,000원 08/24 20:27');
     await paste(tester, '농협 입금25,000원 08/24 20:27');
     expect(find.text('확인할 거래 1건'), findsOneWidget);
+  });
+
+  testWidgets('가계부에서 건수를 보고 들어갈 수 있다', (tester) async {
+    await PendingTransactionStore.add(_expense);
+    await pump(tester, const CashDetailScreen());
+    await tapText(tester, '문자·알림 등록 · 확인할 거래 1건');
+    expect(find.byType(TransactionInboxScreen), findsOneWidget);
   });
 }
