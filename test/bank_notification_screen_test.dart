@@ -118,8 +118,11 @@ void main() {
     await pump(tester, const TransactionInboxScreen());
 
     await tapSwitch(tester);
-    expect(find.text('은행 앱 알림을 읽어도 될까요?'), findsOneWidget);
+    expect(find.text('금융 앱 알림을 읽어도 될까요?'), findsOneWidget);
     expect(channel.enabled, isFalse);
+    expect(find.textContaining('메신저와 문자는 읽지 않아요'), findsOneWidget);
+    await tapText(tester, '읽는 앱 3개 보기');
+    expect(find.text('은행: 카카오뱅크, KB스타뱅킹'), findsOneWidget);
     await tapText(tester, '취소');
     expect(switchValue(tester), isFalse);
 

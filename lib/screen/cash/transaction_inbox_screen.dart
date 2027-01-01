@@ -78,7 +78,10 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
   }
 
   Future<void> _toggleCollecting(bool enabled) async {
-    if (enabled && !await showBankNotificationConsent(context)) return;
+    if (enabled &&
+        !await showBankNotificationConsent(context, apps: _collecting!.apps)) {
+      return;
+    }
     await _runCollectingAction(() async {
       await BankNotificationService.setEnabled(enabled);
       await _loadStatus();
