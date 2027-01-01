@@ -58,6 +58,26 @@ object FinanceApps {
             "com.nhnent.payapp" to "PAYCO",
             "com.epost.psf.ss" to "우체국페이",
         ),
+        "증권" to linkedMapOf(
+            "com.miraeasset.trade" to "미래에셋증권",
+            "com.samsungpop.android.mpop" to "삼성증권 mPOP",
+            "com.kiwoom.heromts" to "키움증권 영웅문S#",
+            "com.truefriend.neosmartarenewal" to "한국투자증권",
+            "com.truefriend.ministock" to "미니스탁",
+            "com.kbsec.mts.iplustarngm2" to "KB증권 M-able",
+            "com.wooriwm.txsmart" to "나무증권",
+            "com.wooriwm.mugsmart" to "NH투자증권 N2",
+            "com.shinhaninvest.nsmts" to "신한 SOL증권",
+            "com.daishin" to "대신증권 CYBOS Touch",
+            "com.daishin.creon" to "대신증권 크레온",
+            "com.hanasec.pro" to "하나증권V",
+            "com.yuanta.tradars" to "유안타증권",
+            "com.imeritz.smartmeritz" to "메리츠증권",
+            "plus.steps.sapp" to "한화투자증권",
+            "com.wooriib.wonmts" to "우리투자증권",
+            "com.hiib.android.imhim" to "iM증권",
+            "com.ibks.ione.mts" to "IBK투자증권",
+        ),
     )
 
     private val names = groups.values.flatMap { it.entries }.associate { it.key to it.value }
