@@ -195,4 +195,14 @@ void main() {
     expect(find.text('확인할 거래 0건'), findsOneWidget);
     expect(server.saved, isEmpty);
   });
+
+  testWidgets('내 계좌끼리 옮긴 돈으로 보이면 알려 준다', (tester) async {
+    await PendingTransactionStore.add(_expense);
+    await pump(tester, const TransactionInboxScreen());
+    final hint = find.textContaining('내 계좌끼리');
+    expect(hint, findsNothing);
+
+    await paste(tester, '농협 입금60,000원 2026/08/29 03:55');
+    expect(hint, findsNWidgets(2));
+  });
 }
