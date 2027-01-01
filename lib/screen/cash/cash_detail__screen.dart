@@ -171,6 +171,13 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 10),
+                        _TopActionButton(
+                          label: '문자·알림 등록',
+                          backgroundColor: AppColors.primaryTint,
+                          textColor: _lineColor,
+                          onTap: _openTransactionInbox,
+                        ),
                         const SizedBox(height: 18),
                         Row(
                           children: [
@@ -234,6 +241,12 @@ class _CashDetailScreenState extends State<CashDetailScreen> {
         .then((_) {
       if (mounted) _loadData();
     });
+  }
+
+  Future<void> _openTransactionInbox() async {
+    await Navigator.of(context).pushNamed(Routes.transactionInbox);
+    if (!mounted) return;
+    await _loadData();
   }
 
   Future<void> _showEditBudgetDialog() async {
