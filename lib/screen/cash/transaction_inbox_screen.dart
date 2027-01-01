@@ -36,7 +36,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
   List<PendingTransaction>? _items;
   bool _isBusy = false;
 
-  /// 은행 알림 자동 수집 상태. 지원하지 않거나 확인하지 못했으면 null 이고 카드를 숨깁니다.
+  /// 금융 앱 알림 자동 수집 상태. 지원하지 않거나 확인하지 못했으면 null 이고 카드를 숨깁니다.
   BankNotificationStatus? _collecting;
 
   @override
@@ -57,7 +57,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
     if (state == AppLifecycleState.resumed) _refresh();
   }
 
-  /// 그동안 은행 알림에서 모인 거래를 가져와 목록을 다시 보여 줍니다.
+  /// 그동안 금융 앱 알림에서 모인 거래를 가져와 목록을 다시 보여 줍니다.
   Future<void> _refresh() async {
     await Future.wait([_loadStatus(), _collectAndLoad()]);
   }
@@ -99,7 +99,7 @@ class _TransactionInboxScreenState extends State<TransactionInboxScreen>
       showErrorSnackBar(
         context,
         e,
-        fallback: '은행 알림 자동 수집을 설정하지 못했습니다.',
+        fallback: '금융 앱 알림 자동 수집을 설정하지 못했습니다.',
         stackTrace: stackTrace,
       );
     }
@@ -323,7 +323,7 @@ class _Notice extends StatelessWidget {
 }
 
 class _EmptyItems extends StatelessWidget {
-  /// 은행 알림을 자동으로 모으는 중인지.
+  /// 금융 앱 알림을 자동으로 모으는 중인지.
   final bool isCollecting;
 
   const _EmptyItems({required this.isCollecting});
@@ -334,7 +334,7 @@ class _EmptyItems extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Text(
         isCollecting
-            ? '확인할 거래가 없습니다.\n은행 앱에서 입출금 알림이 오면 여기에 모입니다.'
+            ? '확인할 거래가 없습니다.\n금융 앱에서 입출금·결제 알림이 오면 여기에 모입니다.'
             : '확인할 거래가 없습니다.\n은행에서 받은 입출금 문자를 붙여넣어 보세요.',
         textAlign: TextAlign.center,
         style: AppTextStyles.caption,

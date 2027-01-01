@@ -6,7 +6,7 @@ import '../../theme/app_icon_sizes.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
 
-/// 은행 앱 알림 자동 수집을 켜고 끄는 카드.
+/// 금융 앱 알림 자동 수집을 켜고 끄는 카드.
 class BankNotificationCard extends StatelessWidget {
   final BankNotificationStatus status;
   final ValueChanged<bool> onChanged;
@@ -42,13 +42,13 @@ class BankNotificationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '은행 앱 알림 자동 수집',
+                      '금융 앱 알림 자동 수집',
                       style: AppTextStyles.body
                           .copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 3),
                     const Text(
-                      '입출금 알림이 오면 자동으로 모아요.',
+                      '입출금·결제 알림을 자동으로 모아요.',
                       style: AppTextStyles.caption,
                     ),
                   ],
