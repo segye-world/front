@@ -176,6 +176,39 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
   });
 
+  testWidgets('앱으로 돌아오면 모인 거래를 보여주고, 등록해야만 같은 importKey 로 저장한다', (tester) async {
+    await pump(tester, const TransactionInboxScreen());
+    expect(find.text('확인할 거래 0건'), findsOneWidget);
+
+    channel.items = [_collected];
+    await resume(tester);
+    expect(find.text('확인할 거래 1건'), findsOneWidget);
+    expect(server.saved, isEmpty);
+
+    await tapText(tester, '확인하기');
+    await tapText(tester, '확인하고 등록하기');
+    expect(server.saved.single['importKey'], 'a');
+    expect(find.text('확인할 거래 0건'), findsOneWidget);
+  });
+
+  testWidgets('당겨서 새로고침하면 모인 거래를 보여준다', (tester) async {
+    await pump(tester, const TransactionInboxScreen());
+    channel.items = [_collected];
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('확인할 거래 1건'), findsOneWidget);
+  });
+
+  testWidgets('가계부 화면도 앱으로 돌아오면 모인 거래 건수를 갱신한다', (tester) async {
+    await pump(tester, const CashDetailScreen());
+    expect(find.text('문자·알림 등록'), findsOneWidget);
+
+    channel.items = [_collected];
+    await resume(tester);
+    expect(find.text('문자·알림 등록 · 확인할 거래 1건'), findsOneWidget);
+  });
+
   testWidgets('지원하지 않는 기기에서는 자동 수집 카드를 숨긴다', (tester) async {
     BankNotificationService.debugSupported = false;
     await pump(tester, const TransactionInboxScreen());
